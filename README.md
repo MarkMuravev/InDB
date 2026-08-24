@@ -219,6 +219,15 @@ const { result: numReplaced } = await db.projects.update(
 const { result: numRemoved } = await db.projects.remove({ status: 'deleted' }, { multi: true });
 ```
 
+## Documentation
+
+The full API is documented with JSDoc comments directly in `src/index.js`. To generate the documentation:
+
+```bash
+npm run docs       # Markdown: docs/API.md
+npm run docs:html  # HTML site: docs/html/index.html
+```
+
 ## License
 
 MIT

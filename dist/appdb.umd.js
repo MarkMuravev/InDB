@@ -4,8 +4,35 @@
     (global = typeof globalThis !== 'undefined' ? globalThis : global || self, factory(global.AppDBClient = {}));
 })(this, (function (exports) { 'use strict';
 
+    /**
+     * AppDB — lightweight embedded database on top of IndexedDB with a
+     * NeDB/MongoDB-style API. See {@link module:appdb} for the client factory.
+     *
+     * @module appdb
+     */
+
     const isNode = typeof process !== 'undefined' && process.versions?.node;
 
+    /**
+     * AppDB client factory. Creates an instance of the database client.
+     *
+     * The client exposes a low-level API (`setItem`, `setItems`, `getItem`,
+     * `getItems`, `deleteItem`) and an ORM-like API per store (`insert`, `find`,
+     * `update`, `remove`) returned by `init`. Every method supports both
+     * callbacks and Promises: when no callback is passed, a Promise is returned
+     * that resolves with `{ error, result }` (Promises never reject).
+     *
+     * In browser environments the client can offload all IndexedDB work into a
+     * Web Worker: the worker code is generated on the fly from the functions of
+     * this module and executed from a Blob URL.
+     *
+     * @constructor
+     * @name appdb
+     * @param {boolean} [inWorker=false] - Run database operations inside a Web Worker (ignored in Node.js).
+     * @param {string[]} [buffer=[]] - Names of stores whose writes are duplicated into the special `buffer` store.
+     * @param {string[]} [cachelock=[]] - Names of stores for which the in-memory cache is permanently disabled.
+     * @returns {object} Client instance with `init`, `setItem`, `setItems`, `getItem`, `getItems` and `deleteItem` methods.
+     */
     function index (inWorker = false, buffer = [], cachelock = []) {
         if (isNode) inWorker = false;
         buffer = buffer.filter((storeName) => storeName !== 'buffer');
@@ -72,6 +99,18 @@
             };
         }
 
+        /**
+         * Forwards a database call to the Web Worker and routes the response back.
+         *
+         * Each call gets a unique target name (`method:randomId`) that is used as
+         * the event type for the worker response. Array results are transferred
+         * in chunks of 1000 items and reassembled on the main thread.
+         *
+         * @param {string} method - Name of the worker method to call (`setItem`, `getItems`, ...).
+         * @param {IArguments|Array} transfer - Original arguments of the intercepted call (functions are stripped).
+         * @param {Function} callback - Receives `(error, result)` once the worker responds.
+         * @returns {Worker} The worker the listener was attached to.
+         */
         async function workerBridge(method, transfer, callback) {
             const target = `${method}:${(Math.random().toString(36).substring(2))}`;
             transfer = Array.from(transfer).filter((item) => typeof item !== 'function');
@@ -93,21 +132,50 @@
             return worker.addEventListener(target, workerResult), transfer = null;
         }
 
+        /**
+         * Generates a random alphanumeric identifier (not used for `_id`, kept for worker compatibility).
+         *
+         * @returns {string} Random ID starting with a letter.
+         */
         function createUUID() {
             const chars = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q', 'r', 's', 't', 'u', 'v', 'w', 'x', 'y', 'z'];
             return chars[Math.floor(Math.random() * chars.length)] + Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15);
         }
 
+        /**
+         * Generates a MongoDB-style ObjectId: hex timestamp + random hex suffix, 24 chars total.
+         *
+         * @returns {string} 24-character hexadecimal identifier.
+         */
         function objectId() {
             const isObjectID = (id) => (/^[0-9A-F]{24}$/i.test(String(id)));
             const oid = Math.floor(new Date() / 1000).toString(16) + Math.random().toString(16).substring(2, 12) + Math.random().toString(16).substring(2, 8);
             return isObjectID(oid) ? oid : objectId();
         }
 
+        /**
+         * Computes the symmetric difference between two arrays.
+         *
+         * @param {Array} a1 - First array.
+         * @param {Array} a2 - Second array.
+         * @returns {Array[]} Tuple: items only in `a1`, items only in `a2`.
+         */
         function difference(a1, a2) {
             return [a1.filter(i => !a2.includes(i)), a2.filter(i => !a1.includes(i))];
         }
 
+        /**
+         * Converts object values between the storage representation and the runtime representation.
+         *
+         * Before writing (`result = false`): booleans are stringified (IndexedDB
+         * indexes cannot contain booleans) and `$bound` ranges become
+         * `IDBKeyRange.bound(...)`. After reading (`result = true`): the strings
+         * `'true'`/`'false'` are converted back to booleans.
+         *
+         * @param {object} [object={}] - Object to convert.
+         * @param {boolean} [result=false] - `false` for the write direction, `true` for the read direction.
+         * @returns {object} New object with converted values.
+         */
         function objectConverter(object = {}, result = false) {
             return Object.fromEntries(Object.entries(object).map((element, index, array) => {
                 if (element[1] !== null && element[1] !== undefined) {
@@ -129,11 +197,23 @@
             }));
         }
 
+        /**
+         * Checks whether an object has no own enumerable keys.
+         *
+         * @param {object} object - Object to check.
+         * @returns {boolean} `true` when the object is empty.
+         */
         function emptyObject(object) {
             for (let i in object) return false;
             return true;
         }
 
+        /**
+         * Checks whether an object contains top-level query operators (keys starting with `$`, e.g. `$or`).
+         *
+         * @param {object} object - Query object to inspect.
+         * @returns {boolean} `true` when at least one top-level key is an operator.
+         */
         function hasOperators(object) {
             for (let i in object) {
                 if (i[0] === '$') return true;
@@ -141,6 +221,15 @@
             return false;
         }
 
+        /**
+         * Checks whether an object contains nested operators (e.g. `{ field: { $in: [...] } }`).
+         *
+         * Range operators (`$bound`, `$gt`, `$lt`, `$gte`, `$lte`) are ignored
+         * because they are handled by `getItems` directly through `IDBKeyRange`.
+         *
+         * @param {object} object - Query object to inspect.
+         * @returns {boolean} `true` when a nested non-range operator is present.
+         */
         function hasNestedOperators(object) {
             const boundOperators = ['$bound', '$gt', '$lt', '$gte', '$lte'];
             for (let i in object) {
@@ -151,6 +240,18 @@
             return false;
         }
 
+        /**
+         * Opens (and, if necessary, upgrades) a database during `init`, creating
+         * every store and index declared in the `stores` schema.
+         *
+         * If the existing database differs from the schema (missing/extra stores
+         * or indexes), the database version is incremented and the upgrade
+         * callback recreates stores and indexes via `onupgradeneeded`.
+         *
+         * @param {string} dbName - Database name.
+         * @param {Object<string, string[]>} stores - Schema: store name -> list of indexed keys.
+         * @param {Function} callback - Receives `(error, database, upgrade)`.
+         */
         function initIndexedDB(dbName, stores, callback) {
             function openDatabase(upgrade) {
                 const dbRequest = upgrade ? indexedDB.open(dbName, upgrade) : indexedDB.open(dbName);
@@ -184,12 +285,10 @@
                         const differentKeys = difference(stores[storeName], [...objectStore.indexNames]);
 
                         differentKeys[0].forEach(element => {
-                            // if (element === '_id') return;
                             objectStore.createIndex(element, element, { unique: false, multiEntry: true });
                         });
 
                         differentKeys[1].forEach(element => {
-                            // if (element === '_id') return;
                             objectStore.deleteIndex(element);
                         });
                     }
@@ -222,6 +321,19 @@
             openDatabase();
         }
 
+        /**
+         * Opens a database and ensures a single store (with indexes for the given
+         * keys) exists. Used by all data methods before each operation.
+         *
+         * When `keys` is provided and the store is missing, the database version
+         * is incremented and the store is created during `onupgradeneeded`.
+         * Without `keys`, a missing store is reported as an error.
+         *
+         * @param {string} dbName - Database name.
+         * @param {string} storeName - Store name.
+         * @param {string[]|null} keys - Keys to index, or `null` for read-only access without schema changes.
+         * @param {Function} callback - Receives `(error, database)`.
+         */
         function openIndexedDB(dbName, storeName, keys, callback) {
             function openDatabase(upgrade) {
                 const dbRequest = upgrade ? indexedDB.open(dbName, upgrade) : indexedDB.open(dbName);
@@ -256,12 +368,10 @@
                     const differentKeys = difference(keys, [...objectStore.indexNames]);
 
                     differentKeys[0].forEach(element => {
-                        // if (element === '_id') return;
                         objectStore.createIndex(element, element, { unique: false, multiEntry: true });
                     });
 
                     differentKeys[1].forEach(element => {
-                        // if (element === '_id') return;
                         objectStore.deleteIndex(element);
                     });
                 };
@@ -286,6 +396,14 @@
             openDatabase();
         }
 
+        /**
+         * Creates the write collector: a per-method queue that serializes
+         * concurrent `setItem`/`setItems` calls so only one write transaction
+         * per method is active at a time. While a write is in flight, further
+         * calls are pushed into `buffer` and replayed by `next()`.
+         *
+         * @returns {object} Collector with `setItem`, `setItems` and `getItems` slots (`buffer`, `writing`/`reading`, `next()`).
+         */
         function getCollector() {
             return {
                 setItem: {
@@ -317,55 +435,153 @@
 
         const collector = getCollector();
 
-        // Promise mode locks the store cache while the request is running,
-        // so fresh data from IndexedDB is returned instead of cached results.
-        // promiselock keeps a counter per store, so parallel promise requests
-        // on the same store do not unlock each other
+        /**
+         * Per-store counters of in-flight Promise calls. While at least one
+         * Promise-based call is active for a store, the cache is bypassed for
+         * that store so Promise callers always get fresh data from IndexedDB.
+         * A counter (not a boolean flag) is used to stay correct under
+         * parallel Promise requests.
+         *
+         * @type {Object<string, number>}
+         */
         const promiselock = {};
 
+        /**
+         * Checks whether the cache is currently disabled for a store: either
+         * permanently via the constructor's `cachelock` list, or temporarily
+         * because Promise-based calls are in flight (`promiselock`).
+         *
+         * @param {string} storeName - Store name.
+         * @returns {boolean} `true` when the cache must be bypassed.
+         */
         function cachelocked(storeName) {
             return cachelock.includes(storeName) || promiselock[storeName] > 0;
         }
 
+        /**
+         * Marks the start of a Promise-based call for a store: increments the
+         * `promiselock` counter, which forces fresh reads from IndexedDB.
+         *
+         * @param {string} storeName - Store name.
+         */
         function cachefresh(storeName) {
             promiselock[storeName] = (promiselock[storeName] || 0) + 1;
         }
 
+        /**
+         * Marks the end of a Promise-based call for a store: decrements the
+         * `promiselock` counter and removes it when it reaches zero, re-enabling
+         * the cache if no other Promise calls are in flight.
+         *
+         * @param {string} storeName - Store name.
+         */
         function cacheunlock(storeName) {
-            if (promiselock[storeName] > 1) promiselock[storeName]--;
-            else delete promiselock[storeName];
+            if (promiselock[storeName] > 1) {
+                promiselock[storeName]--;
+            } else {
+                delete promiselock[storeName];
+            }
         }
 
+        /**
+         * In-memory cache of query results (main thread only).
+         *
+         * `data` stores document copies by `_id`; `hashes` maps a query hash to
+         * the list of `_id`s that matched it. Reads return shallow copies so
+         * callers cannot mutate cached documents. Writes through `setById` reset
+         * all query hashes because any query result may have changed.
+         */
         const cache = {
+            /** Documents by `_id`.
+             * @type {Object<string, object>} */
             data: {},
+            /** Query hash -> matching `_id` list.
+             * @type {Object<string, string[]>} */
             hashes: {},
+            /**
+             * Computes a fast non-cryptographic 8-char hex hash for a query descriptor.
+             *
+             * @param {*} data - Value to hash (serialized via `JSON.stringify`).
+             * @returns {string} 8-character hex hash.
+             */
             hash: (data) => ("0000000" + (JSON.stringify(data).split('').map(v => v.charCodeAt(0)).reduce((a, v) => a + ((a << 7) + (a << 3)) ^ v) >>> 0).toString(16)).substr(-8),
+            /**
+             * Returns cached documents for a query hash, or `null` on a cache miss.
+             *
+             * @param {string} hash - Query hash produced by `cache.hash`.
+             * @returns {object[]|null} Copies of cached documents or `null`.
+             */
             get: (hash) => {
                 return cache.hashes[hash] ? cache.hashes[hash].map((id) => Object.assign({}, cache.data[id])) : null;
             },
+            /**
+             * Returns the cached document for a single `_id`, or `null` on a cache miss.
+             *
+             * @param {string} id - Document `_id`.
+             * @returns {object[]|null} Single-element array with a copy of the document or `null`.
+             */
             getById: (id) => {
                 return cache.data[id] ? [Object.assign({}, cache.data[id])] : null;
             },
+            /**
+             * Stores the result of a query under its hash.
+             *
+             * @param {string} hash - Query hash produced by `cache.hash`.
+             * @param {object[]} result - Documents that matched the query.
+             */
             set: (hash, result) => {
-                // result.forEach((item) => cache.data[item._id] = item);
                 cache.hashes[hash] = [];
                 for (let i = 0; i < result.length; i++) {
                     cache.data[result[i]._id] = Object.assign({}, result[i]);
                     cache.hashes[hash][i] = result[i]._id;
                 }
             },
+            /**
+             * Upserts documents into the cache by `_id` and invalidates all query
+             * hashes (any stored query result may be affected by the change).
+             *
+             * @param {object[]} objects - Documents to upsert.
+             */
             setById: (objects) => {
                 cache.hashes = {};
                 for (let object of objects) {
                     if (object._id) cache.data[object._id] = Object.assign({}, object);
                 }
             },
+            /**
+             * Removes a document from the cache and from every query hash that referenced it.
+             *
+             * @param {string} id - Document `_id`.
+             */
             delete: (id) => {
                 delete cache.data[id];
                 for (const hash of Object.keys(cache.hashes)) cache.hashes[hash] = cache.hashes[hash].filter((cachedId) => cachedId !== id);
             }
         };
 
+        /**
+         * Inserts or updates a single document in a store.
+         *
+         * The document gets `_id` (ObjectId-style), `timestamp` and, optionally,
+         * `origin` fields automatically. Writes are serialized through the
+         * collector: concurrent calls are queued and executed one by one.
+         * If the store is listed in the constructor's `buffer`, the write is
+         * duplicated into the `buffer` store. On success the in-memory cache is
+         * updated (unless the store is cache-locked).
+         *
+         * Without a callback, returns a Promise resolving to `{ error, result }`
+         * where `result` is the saved document.
+         *
+         * @param {string} dbName - Database name.
+         * @param {string} storeName - Store name.
+         * @param {object} object - Document to save.
+         * @param {Function} [callback] - Receives `(error, result)`; omit to get a Promise.
+         * @param {object} [options={ bufferlock: false, updatelock: false, origin: false }] - Options:
+         *   `bufferlock` skips the duplicate write into the `buffer` store,
+         *   `updatelock` uses `add` instead of `put` (fails if `_id` exists),
+         *   `origin` fills the `origin` field with the generated `_id`.
+         * @returns {Promise<{error: *, result: object}>|undefined}
+         */
         function setItem(dbName, storeName, object, callback, options = { bufferlock: false, updatelock: false, origin: false }) {
             if (!callback) return new Promise((resolve) => setItem(dbName, storeName, object, (error, result) => resolve({ error, result }), options));
 
@@ -411,11 +627,29 @@
                 };
 
                 if (buffer.includes(storeName) && !options.bufferlock) setItem(dbName, 'buffer', object, function (error, result) {
-                    // console.log('[Buffer] setItem:', error, result);
                 });
             });
         }
 
+        /**
+         * Inserts or updates multiple documents in a store within a single transaction.
+         *
+         * Each document gets `_id` and `timestamp` automatically. Writes are
+         * serialized through the collector (see {@link setItem}). Individual
+         * constraint errors are suppressed; only real transaction errors are
+         * reported. On success the in-memory cache is updated (unless the store
+         * is cache-locked).
+         *
+         * Without a callback, returns a Promise resolving to `{ error, result }`
+         * where `result` is the array of saved documents.
+         *
+         * @param {string} dbName - Database name.
+         * @param {string} storeName - Store name.
+         * @param {object[]} objects - Documents to save.
+         * @param {Function} [callback] - Receives `(error, results)`; omit to get a Promise.
+         * @param {object} [options={ bufferlock: false, updatelock: false }] - See {@link setItem} options.
+         * @returns {Promise<{error: *, result: object[]}>|undefined}
+         */
         function setItems(dbName, storeName, objects, callback, options = { bufferlock: false, updatelock: false }) {
             if (!callback) return new Promise((resolve) => setItems(dbName, storeName, objects, (error, result) => resolve({ error, result }), options));
 
@@ -462,11 +696,31 @@
                 };
 
                 if (buffer.includes(storeName) && !options.bufferlock) setItems(dbName, 'buffer', objects, function (error, result) {
-                    // console.log('[Buffer] setItems:', error, result);
                 });
             });
         }
 
+        /**
+         * Reads a single document from a store.
+         *
+         * With a string `id`, reads by primary key. With any other `id` value
+         * (e.g. `null`), returns the latest document by `timestamp` (or by
+         * primary key when no `timestamp` index exists).
+         *
+         * On the main thread the callback may be served from the cache first;
+         * the IndexedDB read still runs in the background to refresh the cache,
+         * and the callback is invoked only once. Promise-based calls lock the
+         * store's cache (`cachefresh`) so they always return fresh data.
+         *
+         * Without a callback, returns a Promise resolving to `{ error, result }`
+         * where `result` is the document (or `undefined` when not found).
+         *
+         * @param {string} dbName - Database name.
+         * @param {string} storeName - Store name.
+         * @param {string|null} id - Document `_id`, or a falsy value to get the latest document.
+         * @param {Function} [callback] - Receives `(error, result)`; omit to get a Promise.
+         * @returns {Promise<{error: *, result: object}>|undefined}
+         */
         function getItem(dbName, storeName, id, callback) {
             if (!callback) return new Promise((resolve) => {
                 cachefresh(storeName);
@@ -540,6 +794,29 @@
             });
         }
 
+        /**
+         * Reads all documents of a store matching a query object.
+         *
+         * An empty query returns all documents. When the query contains keys
+         * covered by an index, the first matching index is used for the initial
+         * fetch and the remaining conditions are applied in memory, including
+         * range conditions produced by `$bound` (converted to `IDBKeyRange`).
+         * Results are sorted by `timestamp` descending and can be deduplicated
+         * via the `unique` option.
+         *
+         * Caching behaves like in {@link getItem}: callbacks may be served from
+         * the cache first; Promise-based calls always hit IndexedDB.
+         *
+         * Without a callback, returns a Promise resolving to `{ error, result }`
+         * where `result` is the array of matching documents.
+         *
+         * @param {string} dbName - Database name.
+         * @param {string} storeName - Store name.
+         * @param {object} object - Query object (`{ field: value }`, `{ field: { $bound: [min, max] } }`, or `{}` for all).
+         * @param {Function} [callback] - Receives `(error, results)`; omit to get a Promise.
+         * @param {object} [options={ unique: false }] - Options: `unique` — field name or list of field names to deduplicate results by.
+         * @returns {Promise<{error: *, result: object[]}>|undefined}
+         */
         function getItems(dbName, storeName, object, callback, options = { unique: false }) {
             if (!callback) return new Promise((resolve) => {
                 cachefresh(storeName);
@@ -565,15 +842,8 @@
                 }
             }
 
-            // if (collector.getItems.reading) {
-            //     return collector.getItems.buffer.push(arguments);
-            // } else {
-            //     collector.getItems.reading = true;
-            // }
-
             openIndexedDB(dbName, storeName, null, (error, database) => {
                 if (error) return callback(error);
-                // if (error) return callback(error), collector.getItems.next();
                 const transaction = database.transaction([storeName]);
                 const objectStore = transaction.objectStore(storeName);
                 object = objectConverter(object);
@@ -596,7 +866,6 @@
                     if (!cached.results) callback(null, results);
                     if (!cachelocked(storeName)) cache.set(cached.hash, results);
                     database.close();
-                    // collector.getItems.next();
                 };
 
                 if (items.length === 0) {
@@ -604,7 +873,6 @@
                     objectRequest.onerror = function (event) {
                         callback(event);
                         database.close();
-                        // collector.getItems.next();
                     };
 
                     objectRequest.onsuccess = function (event) {
@@ -642,16 +910,27 @@
                 objectRequest.onerror = function (event) {
                     callback(event);
                     database.close();
-                    // collector.getItems.next();
                 };
 
                 objectRequest.onsuccess = function (event) {
-                    // success(objectRequest.result);
                     success(objectRequest.result.filter((value) => checkValue(value)));
                 };
             });
         }
 
+        /**
+         * Deletes a single document by `_id` and removes it from the cache
+         * (unless the store is cache-locked).
+         *
+         * Without a callback, returns a Promise resolving to `{ error, result }`
+         * where `result` is the deleted `_id`.
+         *
+         * @param {string} dbName - Database name.
+         * @param {string} storeName - Store name.
+         * @param {string} id - `_id` of the document to delete.
+         * @param {Function} [callback] - Receives `(error, id)`; omit to get a Promise.
+         * @returns {Promise<{error: *, result: string}>|undefined}
+         */
         function deleteItem(dbName, storeName, id, callback) {
             if (!callback) return new Promise((resolve) => deleteItem(dbName, storeName, id, (error, result) => resolve({ error, result })));
 
@@ -679,6 +958,20 @@
             });
         }
 
+        /**
+         * Removes all documents from a store.
+         *
+         * Note: the in-memory cache is not invalidated by this method.
+         *
+         * Without a callback, returns a Promise resolving to `{ error, result }`
+         * where `result` is `true` on success.
+         *
+         * @param {string} dbName - Database name.
+         * @param {string} storeName - Store name.
+         * @param {object} options - Reserved options object (currently unused).
+         * @param {Function} [callback] - Receives `(error, true)`; omit to get a Promise.
+         * @returns {Promise<{error: *, result: boolean}>|undefined}
+         */
         function clearStore(dbName, storeName, options, callback) {
             if (!callback) return new Promise((resolve) => clearStore(dbName, storeName, options, (error, result) => resolve({ error, result })));
 
@@ -701,6 +994,20 @@
             });
         }
 
+        /**
+         * Initializes the database from a schema and returns the ORM-like API
+         * for every declared store.
+         *
+         * The schema declares stores and their indexed keys; missing stores and
+         * indexes are created automatically (with a version upgrade when the
+         * existing database differs). `init` itself is callback-only because it
+         * synchronously returns the store methods.
+         *
+         * @param {string} dbName - Database name.
+         * @param {Object<string, string[]>} stores - Schema: store name -> list of indexed keys.
+         * @param {Function} initCallback - Receives `(error, database, upgrade, isWorker)`.
+         * @returns {Object<string, {update: Function, find: Function, insert: Function, remove: Function}>} Per-store methods.
+         */
         function init(dbName, stores, initCallback) {
             if (stores) {
                 initIndexedDB(dbName, stores, (error, database, upgrade) => {
@@ -710,7 +1017,31 @@
                 return initCallback(Error('Set stores to init database'));
             }
 
+            /**
+             * Creates the `update` method bound to a store.
+             *
+             * @param {string} storeName - Store name.
+             * @returns {Function} `update(query, update, options, callback)`.
+             */
             const update = function (storeName) {
+                /**
+                 * Updates the first document matching `query` (or the document
+                 * with `query._id`) using MongoDB-style operators.
+                 *
+                 * Supported operators: `$set` (assign fields), `$addToSet`
+                 * (append to an array if not present), `$pull` (remove matching
+                 * array elements). The `_id` field is never overwritten.
+                 *
+                 * Without a callback, returns a Promise resolving to
+                 * `{ error, result: numReplaced }`. Promise calls bypass the
+                 * cache and always read fresh data.
+                 *
+                 * @param {object} object - Query: `{ _id }` to update by id, or any field set to match the first document.
+                 * @param {object} [update={ $set: {} }] - Update operators: `$set`, `$addToSet`, `$pull`.
+                 * @param {object} [options={ upsert: true }] - Options (`upsert` is reported back via callback).
+                 * @param {Function} [callback] - Receives `(error, numReplaced, upsert, result)`; omit to get a Promise.
+                 * @returns {Promise<{error: *, result: number}>|undefined}
+                 */
                 return function updateObject(object, update = { $set: {} }, options = { upsert: true }, callback) {
                     if (!callback) return new Promise((resolve) => {
                         cachefresh(storeName);
@@ -748,7 +1079,6 @@
                                     if (document[key] && Array.isArray(document[key])) {
                                         document[key].forEach((element, index) => {
                                             if (JSON.stringify(element).includes(JSON.stringify(update.$pull[key]))) delete document[key][index];
-                                            //if (JSON.stringify(element).includes(JSON.stringify(update.$pull[key]))) document[key].splice(index, 1);
                                         });
                                         document[key] = document[key].filter(item => item);
                                     }
@@ -787,7 +1117,6 @@
                                     if (documents[0][key] && Array.isArray(documents[0][key])) {
                                         documents[0][key].forEach((element, index) => {
                                             if (JSON.stringify(element).includes(JSON.stringify(update.$pull[key]))) delete documents[0][key][index];
-                                            //if (JSON.stringify(element).includes(JSON.stringify(update.$pull[key]))) documents[0][key].splice(index, 1);
                                         });
                                         documents[0][key] = documents[0][key].filter(item => item);
                                     }
@@ -802,7 +1131,30 @@
                 }
             };
 
+            /**
+             * Creates the `find` method bound to a store.
+             *
+             * @param {string} storeName - Store name.
+             * @returns {Function} `find(query, callback, options)`.
+             */
             const find = function (storeName) {
+                /**
+                 * Finds documents matching a query. Supports:
+                 * - `{ field: value }` — plain match via {@link getItems};
+                 * - `{ _id: '...' }` and `{ _id: { $in: [...] } }` — by primary key;
+                 * - `{ field: { $in: [...] } }` — union of per-value matches;
+                 * - `{ $or: [ {...}, ... ] }` — union of several queries
+                 *   (each branch may itself use `_id` / `$in`).
+                 *
+                 * Without a callback, returns a Promise resolving to
+                 * `{ error, result: documents }`. Promise calls bypass the cache
+                 * and always read fresh data.
+                 *
+                 * @param {object} object - Query object (may be empty to match all documents).
+                 * @param {Function} [callback] - Receives `(error, documents)`; omit to get a Promise.
+                 * @param {object} [options] - Passed through to {@link getItems} (e.g. `{ unique: 'field' }`).
+                 * @returns {Promise<{error: *, result: object[]}>|undefined}
+                 */
                 return function findObjects(object, callback, options) {
                     if (!callback) return new Promise((resolve) => {
                         cachefresh(storeName);
@@ -911,7 +1263,25 @@
                 }
             };
 
+            /**
+             * Creates the `insert` method bound to a store.
+             *
+             * @param {string} storeName - Store name.
+             * @returns {Function} `insert(document, callback, options)`.
+             */
             const insert = function (storeName) {
+                /**
+                 * Inserts a document into the store (a thin wrapper over
+                 * {@link setItem}: `_id`, `timestamp` and cache handling included).
+                 *
+                 * Without a callback, returns a Promise resolving to
+                 * `{ error, result: document }`.
+                 *
+                 * @param {object} object - Document to insert.
+                 * @param {Function} [callback] - Receives `(error, document)`; omit to get a Promise.
+                 * @param {object} [options] - Passed through to {@link setItem}.
+                 * @returns {Promise<{error: *, result: object}>|undefined}
+                 */
                 return function insertObject(object, callback, options) {
                     if (!callback) return new Promise((resolve) => insertObject(object, (error, result) => resolve({ error, result }), options));
 
@@ -922,7 +1292,29 @@
                 }
             };
 
+            /**
+             * Creates the `remove` method bound to a store.
+             *
+             * @param {string} storeName - Store name.
+             * @returns {Function} `remove(query, options, callback)`.
+             */
             const remove = function (storeName) {
+                /**
+                 * Removes documents matching a query:
+                 * - `{}` with `{ multi: true }` clears the whole store;
+                 * - `{ _id }` removes a single document by id;
+                 * - any other query removes the first match, or all matches with
+                 *   `{ multi: true }`.
+                 *
+                 * Without a callback, returns a Promise resolving to
+                 * `{ error, result: numRemoved }`. Promise calls bypass the cache
+                 * and always read fresh data.
+                 *
+                 * @param {object} object - Query object.
+                 * @param {object} [options] - Options: `multi` — remove all matches instead of the first one.
+                 * @param {Function} [callback] - Receives `(error, numRemoved, result)`; omit to get a Promise.
+                 * @returns {Promise<{error: *, result: number}>|undefined}
+                 */
                 return function removeObjects(object, options, callback) {
                     if (!callback) return new Promise((resolve) => {
                         cachefresh(storeName);
