@@ -20,7 +20,7 @@
   "scripts": {
     "build": "rollup -c",
     "prepublishOnly": "npm run build",
-    "docs": "jsdoc2md --configure jsdoc.json --files src/index.js > docs/API.md",
+    "docs": "jsdoc2md --configure jsdoc.json --files src/index.js --partial docs/partials/sig-name.hbs --partial docs/partials/sig-link.hbs --partial docs/partials/sig-link-parent.hbs > docs/API.md",
     "docs:html": "jsdoc src -r -d docs/html -c jsdoc.json"
   },
   "devDependencies": {

@@ -6,47 +6,47 @@ NeDB/MongoDB-style API. See [appdb](#module_appdb) for the client factory.</p>
 
 
 * [appdb](#module_appdb)
-    * [~appdb](#module_appdb..appdb)
+    * [appdb.appdb](#module_appdb..appdb)
         * [new appdb([inWorker], [buffer], [cachelock])](#new_module_appdb..appdb_new)
-    * [~promiselock](#module_appdb..promiselock) : <code>Object.&lt;string, number&gt;</code>
-    * [~cache](#module_appdb..cache)
-        * [.data](#module_appdb..cache.data) : <code>Object.&lt;string, object&gt;</code>
-        * [.hashes](#module_appdb..cache.hashes) : <code>Object.&lt;string, Array.&lt;string&gt;&gt;</code>
-        * [.hash(data)](#module_appdb..cache.hash) ⇒ <code>string</code>
-        * [.get(hash)](#module_appdb..cache.get) ⇒ <code>Array.&lt;object&gt;</code> \| <code>null</code>
-        * [.getById(id)](#module_appdb..cache.getById) ⇒ <code>Array.&lt;object&gt;</code> \| <code>null</code>
-        * [.set(hash, result)](#module_appdb..cache.set)
-        * [.setById(objects)](#module_appdb..cache.setById)
-        * [.delete(id)](#module_appdb..cache.delete)
-    * [~workerBridge(method, transfer, callback)](#module_appdb..workerBridge) ⇒ <code>Worker</code>
-    * [~createUUID()](#module_appdb..createUUID) ⇒ <code>string</code>
-    * [~objectId()](#module_appdb..objectId) ⇒ <code>string</code>
-    * [~difference(a1, a2)](#module_appdb..difference) ⇒ <code>Array.&lt;Array&gt;</code>
-    * [~objectConverter([object], [result])](#module_appdb..objectConverter) ⇒ <code>object</code>
-    * [~emptyObject(object)](#module_appdb..emptyObject) ⇒ <code>boolean</code>
-    * [~hasOperators(object)](#module_appdb..hasOperators) ⇒ <code>boolean</code>
-    * [~hasNestedOperators(object)](#module_appdb..hasNestedOperators) ⇒ <code>boolean</code>
-    * [~initIndexedDB(dbName, stores, callback)](#module_appdb..initIndexedDB)
-    * [~openIndexedDB(dbName, storeName, keys, callback)](#module_appdb..openIndexedDB)
-    * [~getCollector()](#module_appdb..getCollector) ⇒ <code>object</code>
-    * [~cachelocked(storeName)](#module_appdb..cachelocked) ⇒ <code>boolean</code>
-    * [~cachefresh(storeName)](#module_appdb..cachefresh)
-    * [~cacheunlock(storeName)](#module_appdb..cacheunlock)
-    * [~setItem(dbName, storeName, object, [callback], [options])](#module_appdb..setItem) ⇒ <code>Promise.&lt;{error: \*, result: object}&gt;</code> \| <code>undefined</code>
-    * [~setItems(dbName, storeName, objects, [callback], [options])](#module_appdb..setItems) ⇒ <code>Promise.&lt;{error: \*, result: Array.&lt;object&gt;}&gt;</code> \| <code>undefined</code>
-    * [~getItem(dbName, storeName, id, [callback])](#module_appdb..getItem) ⇒ <code>Promise.&lt;{error: \*, result: object}&gt;</code> \| <code>undefined</code>
-    * [~getItems(dbName, storeName, object, [callback], [options])](#module_appdb..getItems) ⇒ <code>Promise.&lt;{error: \*, result: Array.&lt;object&gt;}&gt;</code> \| <code>undefined</code>
-    * [~deleteItem(dbName, storeName, id, [callback])](#module_appdb..deleteItem) ⇒ <code>Promise.&lt;{error: \*, result: string}&gt;</code> \| <code>undefined</code>
-    * [~clearStore(dbName, storeName, options, [callback])](#module_appdb..clearStore) ⇒ <code>Promise.&lt;{error: \*, result: boolean}&gt;</code> \| <code>undefined</code>
-    * [~init(dbName, stores, initCallback)](#module_appdb..init) ⇒ <code>Object.&lt;string, {update: function(), find: function(), insert: function(), remove: function()}&gt;</code>
-        * [~update(storeName)](#module_appdb..init..update) ⇒ <code>function</code>
-        * [~find(storeName)](#module_appdb..init..find) ⇒ <code>function</code>
-        * [~insert(storeName)](#module_appdb..init..insert) ⇒ <code>function</code>
-        * [~remove(storeName)](#module_appdb..init..remove) ⇒ <code>function</code>
+    * [appdb.promiselock](#module_appdb..promiselock) : <code>Object.&lt;string, number&gt;</code>
+    * [appdb.cache](#module_appdb..cache)
+        * [cache.data](#module_appdb..cache.data) : <code>Object.&lt;string, object&gt;</code>
+        * [cache.hashes](#module_appdb..cache.hashes) : <code>Object.&lt;string, Array.&lt;string&gt;&gt;</code>
+        * [cache.hash(data)](#module_appdb..cache.hash) ⇒ <code>string</code>
+        * [cache.get(hash)](#module_appdb..cache.get) ⇒ <code>Array.&lt;object&gt;</code> \| <code>null</code>
+        * [cache.getById(id)](#module_appdb..cache.getById) ⇒ <code>Array.&lt;object&gt;</code> \| <code>null</code>
+        * [cache.set(hash, result)](#module_appdb..cache.set)
+        * [cache.setById(objects)](#module_appdb..cache.setById)
+        * [cache.delete(id)](#module_appdb..cache.delete)
+    * [appdb.workerBridge(method, transfer, callback)](#module_appdb..workerBridge) ⇒ <code>Worker</code>
+    * [appdb.createUUID()](#module_appdb..createUUID) ⇒ <code>string</code>
+    * [appdb.objectId()](#module_appdb..objectId) ⇒ <code>string</code>
+    * [appdb.difference(a1, a2)](#module_appdb..difference) ⇒ <code>Array.&lt;Array&gt;</code>
+    * [appdb.objectConverter([object], [result])](#module_appdb..objectConverter) ⇒ <code>object</code>
+    * [appdb.emptyObject(object)](#module_appdb..emptyObject) ⇒ <code>boolean</code>
+    * [appdb.hasOperators(object)](#module_appdb..hasOperators) ⇒ <code>boolean</code>
+    * [appdb.hasNestedOperators(object)](#module_appdb..hasNestedOperators) ⇒ <code>boolean</code>
+    * [appdb.initIndexedDB(dbName, stores, callback)](#module_appdb..initIndexedDB)
+    * [appdb.openIndexedDB(dbName, storeName, keys, callback)](#module_appdb..openIndexedDB)
+    * [appdb.getCollector()](#module_appdb..getCollector) ⇒ <code>object</code>
+    * [appdb.cachelocked(storeName)](#module_appdb..cachelocked) ⇒ <code>boolean</code>
+    * [appdb.cachefresh(storeName)](#module_appdb..cachefresh)
+    * [appdb.cacheunlock(storeName)](#module_appdb..cacheunlock)
+    * [appdb.setItem(dbName, storeName, object, [callback], [options])](#module_appdb..setItem) ⇒ <code>Promise.&lt;{error: \*, result: object}&gt;</code> \| <code>undefined</code>
+    * [appdb.setItems(dbName, storeName, objects, [callback], [options])](#module_appdb..setItems) ⇒ <code>Promise.&lt;{error: \*, result: Array.&lt;object&gt;}&gt;</code> \| <code>undefined</code>
+    * [appdb.getItem(dbName, storeName, id, [callback])](#module_appdb..getItem) ⇒ <code>Promise.&lt;{error: \*, result: object}&gt;</code> \| <code>undefined</code>
+    * [appdb.getItems(dbName, storeName, object, [callback], [options])](#module_appdb..getItems) ⇒ <code>Promise.&lt;{error: \*, result: Array.&lt;object&gt;}&gt;</code> \| <code>undefined</code>
+    * [appdb.deleteItem(dbName, storeName, id, [callback])](#module_appdb..deleteItem) ⇒ <code>Promise.&lt;{error: \*, result: string}&gt;</code> \| <code>undefined</code>
+    * [appdb.clearStore(dbName, storeName, options, [callback])](#module_appdb..clearStore) ⇒ <code>Promise.&lt;{error: \*, result: boolean}&gt;</code> \| <code>undefined</code>
+    * [appdb.init(dbName, stores, initCallback)](#module_appdb..init) ⇒ <code>Object.&lt;string, {update: function(), find: function(), insert: function(), remove: function()}&gt;</code>
+        * [init.update(storeName)](#module_appdb..init..update) ⇒ <code>function</code>
+        * [init.find(storeName)](#module_appdb..init..find) ⇒ <code>function</code>
+        * [init.insert(storeName)](#module_appdb..init..insert) ⇒ <code>function</code>
+        * [init.remove(storeName)](#module_appdb..init..remove) ⇒ <code>function</code>
 
 <a name="module_appdb..appdb"></a>
 
-### appdb~appdb
+### appdb.appdb
 **Kind**: inner class of [<code>appdb</code>](#module_appdb)  
 <a name="new_module_appdb..appdb_new"></a>
 
@@ -71,7 +71,7 @@ this module and executed from a Blob URL.</p>
 
 <a name="module_appdb..promiselock"></a>
 
-### appdb~promiselock : <code>Object.&lt;string, number&gt;</code>
+### appdb.promiselock : <code>Object.&lt;string, number&gt;</code>
 <p>Per-store counters of in-flight Promise calls. While at least one
 Promise-based call is active for a store, the cache is bypassed for
 that store so Promise callers always get fresh data from IndexedDB.
@@ -81,7 +81,7 @@ parallel Promise requests.</p>
 **Kind**: inner constant of [<code>appdb</code>](#module_appdb)  
 <a name="module_appdb..cache"></a>
 
-### appdb~cache
+### appdb.cache
 <p>In-memory cache of query results (main thread only).</p>
 <p><code>data</code> stores document copies by <code>_id</code>; <code>hashes</code> maps a query hash to
 the list of <code>_id</code>s that matched it. Reads return shallow copies so
@@ -90,15 +90,15 @@ all query hashes because any query result may have changed.</p>
 
 **Kind**: inner constant of [<code>appdb</code>](#module_appdb)  
 
-* [~cache](#module_appdb..cache)
-    * [.data](#module_appdb..cache.data) : <code>Object.&lt;string, object&gt;</code>
-    * [.hashes](#module_appdb..cache.hashes) : <code>Object.&lt;string, Array.&lt;string&gt;&gt;</code>
-    * [.hash(data)](#module_appdb..cache.hash) ⇒ <code>string</code>
-    * [.get(hash)](#module_appdb..cache.get) ⇒ <code>Array.&lt;object&gt;</code> \| <code>null</code>
-    * [.getById(id)](#module_appdb..cache.getById) ⇒ <code>Array.&lt;object&gt;</code> \| <code>null</code>
-    * [.set(hash, result)](#module_appdb..cache.set)
-    * [.setById(objects)](#module_appdb..cache.setById)
-    * [.delete(id)](#module_appdb..cache.delete)
+* [appdb.cache](#module_appdb..cache)
+    * [cache.data](#module_appdb..cache.data) : <code>Object.&lt;string, object&gt;</code>
+    * [cache.hashes](#module_appdb..cache.hashes) : <code>Object.&lt;string, Array.&lt;string&gt;&gt;</code>
+    * [cache.hash(data)](#module_appdb..cache.hash) ⇒ <code>string</code>
+    * [cache.get(hash)](#module_appdb..cache.get) ⇒ <code>Array.&lt;object&gt;</code> \| <code>null</code>
+    * [cache.getById(id)](#module_appdb..cache.getById) ⇒ <code>Array.&lt;object&gt;</code> \| <code>null</code>
+    * [cache.set(hash, result)](#module_appdb..cache.set)
+    * [cache.setById(objects)](#module_appdb..cache.setById)
+    * [cache.delete(id)](#module_appdb..cache.delete)
 
 <a name="module_appdb..cache.data"></a>
 
@@ -185,7 +185,7 @@ hashes (any stored query result may be affected by the change).</p>
 
 <a name="module_appdb..workerBridge"></a>
 
-### appdb~workerBridge(method, transfer, callback) ⇒ <code>Worker</code>
+### appdb.workerBridge(method, transfer, callback) ⇒ <code>Worker</code>
 <p>Forwards a database call to the Web Worker and routes the response back.</p>
 <p>Each call gets a unique target name (<code>method:randomId</code>) that is used as
 the event type for the worker response. Array results are transferred
@@ -202,21 +202,21 @@ in chunks of 1000 items and reassembled on the main thread.</p>
 
 <a name="module_appdb..createUUID"></a>
 
-### appdb~createUUID() ⇒ <code>string</code>
+### appdb.createUUID() ⇒ <code>string</code>
 <p>Generates a random alphanumeric identifier (not used for <code>_id</code>, kept for worker compatibility).</p>
 
 **Kind**: inner method of [<code>appdb</code>](#module_appdb)  
 **Returns**: <code>string</code> - <p>Random ID starting with a letter.</p>  
 <a name="module_appdb..objectId"></a>
 
-### appdb~objectId() ⇒ <code>string</code>
+### appdb.objectId() ⇒ <code>string</code>
 <p>Generates a MongoDB-style ObjectId: hex timestamp + random hex suffix, 24 chars total.</p>
 
 **Kind**: inner method of [<code>appdb</code>](#module_appdb)  
 **Returns**: <code>string</code> - <p>24-character hexadecimal identifier.</p>  
 <a name="module_appdb..difference"></a>
 
-### appdb~difference(a1, a2) ⇒ <code>Array.&lt;Array&gt;</code>
+### appdb.difference(a1, a2) ⇒ <code>Array.&lt;Array&gt;</code>
 <p>Computes the symmetric difference between two arrays.</p>
 
 **Kind**: inner method of [<code>appdb</code>](#module_appdb)  
@@ -229,7 +229,7 @@ in chunks of 1000 items and reassembled on the main thread.</p>
 
 <a name="module_appdb..objectConverter"></a>
 
-### appdb~objectConverter([object], [result]) ⇒ <code>object</code>
+### appdb.objectConverter([object], [result]) ⇒ <code>object</code>
 <p>Converts object values between the storage representation and the runtime representation.</p>
 <p>Before writing (<code>result = false</code>): booleans are stringified (IndexedDB
 indexes cannot contain booleans) and <code>$bound</code> ranges become
@@ -246,7 +246,7 @@ indexes cannot contain booleans) and <code>$bound</code> ranges become
 
 <a name="module_appdb..emptyObject"></a>
 
-### appdb~emptyObject(object) ⇒ <code>boolean</code>
+### appdb.emptyObject(object) ⇒ <code>boolean</code>
 <p>Checks whether an object has no own enumerable keys.</p>
 
 **Kind**: inner method of [<code>appdb</code>](#module_appdb)  
@@ -258,7 +258,7 @@ indexes cannot contain booleans) and <code>$bound</code> ranges become
 
 <a name="module_appdb..hasOperators"></a>
 
-### appdb~hasOperators(object) ⇒ <code>boolean</code>
+### appdb.hasOperators(object) ⇒ <code>boolean</code>
 <p>Checks whether an object contains top-level query operators (keys starting with <code>$</code>, e.g. <code>$or</code>).</p>
 
 **Kind**: inner method of [<code>appdb</code>](#module_appdb)  
@@ -270,7 +270,7 @@ indexes cannot contain booleans) and <code>$bound</code> ranges become
 
 <a name="module_appdb..hasNestedOperators"></a>
 
-### appdb~hasNestedOperators(object) ⇒ <code>boolean</code>
+### appdb.hasNestedOperators(object) ⇒ <code>boolean</code>
 <p>Checks whether an object contains nested operators (e.g. <code>{ field: { $in: [...] } }</code>).</p>
 <p>Range operators (<code>$bound</code>, <code>$gt</code>, <code>$lt</code>, <code>$gte</code>, <code>$lte</code>) are ignored
 because they are handled by <code>getItems</code> directly through <code>IDBKeyRange</code>.</p>
@@ -284,7 +284,7 @@ because they are handled by <code>getItems</code> directly through <code>IDBKeyR
 
 <a name="module_appdb..initIndexedDB"></a>
 
-### appdb~initIndexedDB(dbName, stores, callback)
+### appdb.initIndexedDB(dbName, stores, callback)
 <p>Opens (and, if necessary, upgrades) a database during <code>init</code>, creating
 every store and index declared in the <code>stores</code> schema.</p>
 <p>If the existing database differs from the schema (missing/extra stores
@@ -301,7 +301,7 @@ callback recreates stores and indexes via <code>onupgradeneeded</code>.</p>
 
 <a name="module_appdb..openIndexedDB"></a>
 
-### appdb~openIndexedDB(dbName, storeName, keys, callback)
+### appdb.openIndexedDB(dbName, storeName, keys, callback)
 <p>Opens a database and ensures a single store (with indexes for the given
 keys) exists. Used by all data methods before each operation.</p>
 <p>When <code>keys</code> is provided and the store is missing, the database version
@@ -319,7 +319,7 @@ Without <code>keys</code>, a missing store is reported as an error.</p>
 
 <a name="module_appdb..getCollector"></a>
 
-### appdb~getCollector() ⇒ <code>object</code>
+### appdb.getCollector() ⇒ <code>object</code>
 <p>Creates the write collector: a per-method queue that serializes
 concurrent <code>setItem</code>/<code>setItems</code> calls so only one write transaction
 per method is active at a time. While a write is in flight, further
@@ -329,7 +329,7 @@ calls are pushed into <code>buffer</code> and replayed by <code>next()</code>.</
 **Returns**: <code>object</code> - <p>Collector with <code>setItem</code>, <code>setItems</code> and <code>getItems</code> slots (<code>buffer</code>, <code>writing</code>/<code>reading</code>, <code>next()</code>).</p>  
 <a name="module_appdb..cachelocked"></a>
 
-### appdb~cachelocked(storeName) ⇒ <code>boolean</code>
+### appdb.cachelocked(storeName) ⇒ <code>boolean</code>
 <p>Checks whether the cache is currently disabled for a store: either
 permanently via the constructor's <code>cachelock</code> list, or temporarily
 because Promise-based calls are in flight (<code>promiselock</code>).</p>
@@ -343,7 +343,7 @@ because Promise-based calls are in flight (<code>promiselock</code>).</p>
 
 <a name="module_appdb..cachefresh"></a>
 
-### appdb~cachefresh(storeName)
+### appdb.cachefresh(storeName)
 <p>Marks the start of a Promise-based call for a store: increments the
 <code>promiselock</code> counter, which forces fresh reads from IndexedDB.</p>
 
@@ -355,7 +355,7 @@ because Promise-based calls are in flight (<code>promiselock</code>).</p>
 
 <a name="module_appdb..cacheunlock"></a>
 
-### appdb~cacheunlock(storeName)
+### appdb.cacheunlock(storeName)
 <p>Marks the end of a Promise-based call for a store: decrements the
 <code>promiselock</code> counter and removes it when it reaches zero, re-enabling
 the cache if no other Promise calls are in flight.</p>
@@ -368,7 +368,7 @@ the cache if no other Promise calls are in flight.</p>
 
 <a name="module_appdb..setItem"></a>
 
-### appdb~setItem(dbName, storeName, object, [callback], [options]) ⇒ <code>Promise.&lt;{error: \*, result: object}&gt;</code> \| <code>undefined</code>
+### appdb.setItem(dbName, storeName, object, [callback], [options]) ⇒ <code>Promise.&lt;{error: \*, result: object}&gt;</code> \| <code>undefined</code>
 <p>Inserts or updates a single document in a store.</p>
 <p>The document gets <code>_id</code> (ObjectId-style), <code>timestamp</code> and, optionally,
 <code>origin</code> fields automatically. Writes are serialized through the
@@ -391,7 +391,7 @@ where <code>result</code> is the saved document.</p>
 
 <a name="module_appdb..setItems"></a>
 
-### appdb~setItems(dbName, storeName, objects, [callback], [options]) ⇒ <code>Promise.&lt;{error: \*, result: Array.&lt;object&gt;}&gt;</code> \| <code>undefined</code>
+### appdb.setItems(dbName, storeName, objects, [callback], [options]) ⇒ <code>Promise.&lt;{error: \*, result: Array.&lt;object&gt;}&gt;</code> \| <code>undefined</code>
 <p>Inserts or updates multiple documents in a store within a single transaction.</p>
 <p>Each document gets <code>_id</code> and <code>timestamp</code> automatically. Writes are
 serialized through the collector (see [setItem](setItem)). Individual
@@ -413,7 +413,7 @@ where <code>result</code> is the array of saved documents.</p>
 
 <a name="module_appdb..getItem"></a>
 
-### appdb~getItem(dbName, storeName, id, [callback]) ⇒ <code>Promise.&lt;{error: \*, result: object}&gt;</code> \| <code>undefined</code>
+### appdb.getItem(dbName, storeName, id, [callback]) ⇒ <code>Promise.&lt;{error: \*, result: object}&gt;</code> \| <code>undefined</code>
 <p>Reads a single document from a store.</p>
 <p>With a string <code>id</code>, reads by primary key. With any other <code>id</code> value
 (e.g. <code>null</code>), returns the latest document by <code>timestamp</code> (or by
@@ -436,7 +436,7 @@ where <code>result</code> is the document (or <code>undefined</code> when not fo
 
 <a name="module_appdb..getItems"></a>
 
-### appdb~getItems(dbName, storeName, object, [callback], [options]) ⇒ <code>Promise.&lt;{error: \*, result: Array.&lt;object&gt;}&gt;</code> \| <code>undefined</code>
+### appdb.getItems(dbName, storeName, object, [callback], [options]) ⇒ <code>Promise.&lt;{error: \*, result: Array.&lt;object&gt;}&gt;</code> \| <code>undefined</code>
 <p>Reads all documents of a store matching a query object.</p>
 <p>An empty query returns all documents. When the query contains keys
 covered by an index, the first matching index is used for the initial
@@ -461,7 +461,7 @@ where <code>result</code> is the array of matching documents.</p>
 
 <a name="module_appdb..deleteItem"></a>
 
-### appdb~deleteItem(dbName, storeName, id, [callback]) ⇒ <code>Promise.&lt;{error: \*, result: string}&gt;</code> \| <code>undefined</code>
+### appdb.deleteItem(dbName, storeName, id, [callback]) ⇒ <code>Promise.&lt;{error: \*, result: string}&gt;</code> \| <code>undefined</code>
 <p>Deletes a single document by <code>_id</code> and removes it from the cache
 (unless the store is cache-locked).</p>
 <p>Without a callback, returns a Promise resolving to <code>{ error, result }</code>
@@ -478,7 +478,7 @@ where <code>result</code> is the deleted <code>_id</code>.</p>
 
 <a name="module_appdb..clearStore"></a>
 
-### appdb~clearStore(dbName, storeName, options, [callback]) ⇒ <code>Promise.&lt;{error: \*, result: boolean}&gt;</code> \| <code>undefined</code>
+### appdb.clearStore(dbName, storeName, options, [callback]) ⇒ <code>Promise.&lt;{error: \*, result: boolean}&gt;</code> \| <code>undefined</code>
 <p>Removes all documents from a store.</p>
 <p>Note: the in-memory cache is not invalidated by this method.</p>
 <p>Without a callback, returns a Promise resolving to <code>{ error, result }</code>
@@ -495,7 +495,7 @@ where <code>result</code> is <code>true</code> on success.</p>
 
 <a name="module_appdb..init"></a>
 
-### appdb~init(dbName, stores, initCallback) ⇒ <code>Object.&lt;string, {update: function(), find: function(), insert: function(), remove: function()}&gt;</code>
+### appdb.init(dbName, stores, initCallback) ⇒ <code>Object.&lt;string, {update: function(), find: function(), insert: function(), remove: function()}&gt;</code>
 <p>Initializes the database from a schema and returns the ORM-like API
 for every declared store.</p>
 <p>The schema declares stores and their indexed keys; missing stores and
@@ -513,15 +513,15 @@ synchronously returns the store methods.</p>
 | initCallback | <code>function</code> | <p>Receives <code>(error, database, upgrade, isWorker)</code>.</p> |
 
 
-* [~init(dbName, stores, initCallback)](#module_appdb..init) ⇒ <code>Object.&lt;string, {update: function(), find: function(), insert: function(), remove: function()}&gt;</code>
-    * [~update(storeName)](#module_appdb..init..update) ⇒ <code>function</code>
-    * [~find(storeName)](#module_appdb..init..find) ⇒ <code>function</code>
-    * [~insert(storeName)](#module_appdb..init..insert) ⇒ <code>function</code>
-    * [~remove(storeName)](#module_appdb..init..remove) ⇒ <code>function</code>
+* [appdb.init(dbName, stores, initCallback)](#module_appdb..init) ⇒ <code>Object.&lt;string, {update: function(), find: function(), insert: function(), remove: function()}&gt;</code>
+    * [init.update(storeName)](#module_appdb..init..update) ⇒ <code>function</code>
+    * [init.find(storeName)](#module_appdb..init..find) ⇒ <code>function</code>
+    * [init.insert(storeName)](#module_appdb..init..insert) ⇒ <code>function</code>
+    * [init.remove(storeName)](#module_appdb..init..remove) ⇒ <code>function</code>
 
 <a name="module_appdb..init..update"></a>
 
-#### init~update(storeName) ⇒ <code>function</code>
+#### init.update(storeName) ⇒ <code>function</code>
 <p>Creates the <code>update</code> method bound to a store.</p>
 
 **Kind**: inner method of [<code>init</code>](#module_appdb..init)  
@@ -533,7 +533,7 @@ synchronously returns the store methods.</p>
 
 <a name="module_appdb..init..find"></a>
 
-#### init~find(storeName) ⇒ <code>function</code>
+#### init.find(storeName) ⇒ <code>function</code>
 <p>Creates the <code>find</code> method bound to a store.</p>
 
 **Kind**: inner method of [<code>init</code>](#module_appdb..init)  
@@ -545,7 +545,7 @@ synchronously returns the store methods.</p>
 
 <a name="module_appdb..init..insert"></a>
 
-#### init~insert(storeName) ⇒ <code>function</code>
+#### init.insert(storeName) ⇒ <code>function</code>
 <p>Creates the <code>insert</code> method bound to a store.</p>
 
 **Kind**: inner method of [<code>init</code>](#module_appdb..init)  
@@ -557,7 +557,7 @@ synchronously returns the store methods.</p>
 
 <a name="module_appdb..init..remove"></a>
 
-#### init~remove(storeName) ⇒ <code>function</code>
+#### init.remove(storeName) ⇒ <code>function</code>
 <p>Creates the <code>remove</code> method bound to a store.</p>
 
 **Kind**: inner method of [<code>init</code>](#module_appdb..init)  
