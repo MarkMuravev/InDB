@@ -77,9 +77,14 @@ db.projects.find({ mission: 'bla1' }, function (err, docs) {
     console.log('Documents found:', docs.length);
 });
 
-// Find by ID
-db.projects.find({ _id: 'ac0e7ogbcp8o1ksi7jwv0x1' }, function (err, docs) {
+// Find by ID (auto-generated _id is a 24-char hex string)
+db.projects.find({ _id: '66cb4f2a1b3c9d8e7f0a1b2c' }, function (err, docs) {
     console.log('Document:', docs[0]);
+});
+
+// Find by several IDs ($in on _id)
+db.projects.find({ _id: { $in: ['66cb4f2a1b3c9d8e7f0a1b2c', '66cb4f301b3c9d8e7f0a1b3d'] } }, function (err, docs) {
+    console.log('Documents:', docs);
 });
 
 // Using operators ($in, $or)
@@ -92,19 +97,41 @@ db.projects.find({
     console.log('$or result:', docs);
 });
 
-// Range search ($bound)
+// Match any of several values ($in on a field)
+db.projects.find({ mission: { $in: ['bla1', 'bla2'] } }, function (err, docs) {
+    console.log('$in result:', docs);
+});
+
+// Range search ($bound: [min, max], inclusive)
 db.projects.find({
     timestamp: { $bound: [0, 1679322855220] }
 }, function (err, docs) {
     console.log('Documents in range:', docs);
 });
+
+// Range search with $gt / $gte / $lt / $lte (combinable)
+db.projects.find({
+    timestamp: { $gte: 1679322855220, $lt: 1679409255220 }
+}, function (err, docs) {
+    console.log('Documents in half-open range:', docs);
+});
+
+// Deduplicate results by a field (unique option)
+db.projects.find({ status: 'active' }, function (err, docs) {
+    console.log('One document per mission:', docs);
+}, { unique: 'mission' });
 ```
+
+> **Note:** a field used in a query must be covered by an index. Indexes are
+> created automatically from the keys of inserted documents (and from the
+> `init` schema), so querying by a field that has never been written will
+> throw an error.
 
 #### Update
 
 ```javascript
 db.projects.update(
-    { _id: 'ac0e7ogbcp8o1ksi7jwv0x1' }, // Query
+    { _id: '66cb4f2a1b3c9d8e7f0a1b2c' }, // Query
     {
         $set: { status: 'completed' },
         $addToSet: { tags: 'important' },
@@ -117,11 +144,15 @@ db.projects.update(
 );
 ```
 
+> **Note:** `update` always modifies the **first** document matching the query
+> (there is no `{ multi: true }` mode). If no document matches, the query
+> object itself is inserted as a new document (upsert behavior).
+
 #### Remove
 
 ```javascript
 // Remove one document
-db.projects.remove({ _id: 'ac0e7ogbcp8o1ksi7jwv0x1' }, {}, function (err, numRemoved) {
+db.projects.remove({ _id: '66cb4f2a1b3c9d8e7f0a1b2c' }, {}, function (err, numRemoved) {
     console.log('Removed:', numRemoved);
 });
 
@@ -129,6 +160,25 @@ db.projects.remove({ _id: 'ac0e7ogbcp8o1ksi7jwv0x1' }, {}, function (err, numRem
 db.projects.remove({ status: 'deleted' }, { multi: true }, function (err, numRemoved) {
     console.log('Multi remove:', numRemoved);
 });
+
+// Remove ALL documents (clear the whole store)
+db.projects.remove({}, { multi: true }, function (err, numRemoved) {
+    console.log('Store cleared');
+});
+```
+
+#### Automatic fields
+
+Every inserted document automatically gets:
+
+* `_id` — a 24-character hex ObjectId-style identifier (unless provided);
+* `timestamp` — `Date.now()` at insert time (unless provided);
+* `origin` — equals `_id`, only when the option `{ origin: true }` is passed to `insert`.
+
+```javascript
+db.projects.insert({ name: 'With Origin' }, function (err, doc) {
+    console.log(doc._id, doc.timestamp, doc.origin);
+}, { origin: true });
 ```
 
 ## Low-level API
@@ -144,6 +194,11 @@ If you don't need the ORM-like interface, you can use direct IndexedDB methods:
 ```javascript
 AppDB.setItem('MyDatabase', 'projects', { name: 'Direct Insert' }, function (err, result) {
     console.log('Saved:', result);
+});
+
+// Get the latest document (by timestamp) of a store: pass null instead of an id
+AppDB.getItem('MyDatabase', 'projects', null, function (err, doc) {
+    console.log('Latest document:', doc);
 });
 ```
 
@@ -186,12 +241,15 @@ const AppDB = new AppDBClient(false, [], ['logs']);
 
 ### Buffering
 
-Write operations can be buffered for specific stores to optimize performance.
+Stores listed in the `buffer` constructor parameter get every write
+**duplicated into a special `buffer` store** (in the same database). This is
+useful as a write journal or change log for further processing/synchronization.
 
 * Configure via the `buffer` parameter in the constructor.
+* A single write can skip the duplication with the option `{ bufferlock: true }`.
 
 ```javascript
-// Enable buffering for 'events' store
+// Duplicate all writes to the 'events' store into the 'buffer' store
 const AppDB = new AppDBClient(false, ['events'], []); 
 ```
 
@@ -212,7 +270,7 @@ const { error, result: docs } = await db.projects.find({ mission: 'bla1' });
 
 // update and remove resolve with the number of affected documents
 const { result: numReplaced } = await db.projects.update(
-    { _id: 'ac0e7ogbcp8o1ksi7jwv0x1' },
+    { _id: '66cb4f2a1b3c9d8e7f0a1b2c' },
     { $set: { status: 'completed' } }
 );
 

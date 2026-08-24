@@ -168,9 +168,13 @@
          * Converts object values between the storage representation and the runtime representation.
          *
          * Before writing (`result = false`): booleans are stringified (IndexedDB
-         * indexes cannot contain booleans) and `$bound` ranges become
-         * `IDBKeyRange.bound(...)`. After reading (`result = true`): the strings
-         * `'true'`/`'false'` are converted back to booleans.
+         * indexes cannot contain booleans) and range operators become
+         * `IDBKeyRange` instances: `$bound` ([min, max], inclusive) maps to
+         * `IDBKeyRange.bound(...)`, `$gt`/`$gte` to `IDBKeyRange.lowerBound(...)`,
+         * `$lt`/`$lte` to `IDBKeyRange.upperBound(...)`; a lower and an upper
+         * operator combined in one object produce a single `IDBKeyRange.bound(...)`.
+         * After reading (`result = true`): the strings `'true'`/`'false'` are
+         * converted back to booleans.
          *
          * @param {object} [object={}] - Object to convert.
          * @param {boolean} [result=false] - `false` for the write direction, `true` for the read direction.
@@ -184,6 +188,18 @@
                             element[1] = String(element[1]);
                         } else if (element[1].$bound) {
                             element[1] = IDBKeyRange.bound(...element[1].$bound);
+                        } else if (element[1].$gt !== undefined || element[1].$gte !== undefined || element[1].$lt !== undefined || element[1].$lte !== undefined) {
+                            const lower = element[1].$gt !== undefined ? element[1].$gt : element[1].$gte;
+                            const upper = element[1].$lt !== undefined ? element[1].$lt : element[1].$lte;
+                            const lowerOpen = element[1].$gt !== undefined;
+                            const upperOpen = element[1].$lt !== undefined;
+                            if (lower !== undefined && upper !== undefined) {
+                                element[1] = IDBKeyRange.bound(lower, upper, lowerOpen, upperOpen);
+                            } else if (lower !== undefined) {
+                                element[1] = IDBKeyRange.lowerBound(lower, lowerOpen);
+                            } else {
+                                element[1] = IDBKeyRange.upperBound(upper, upperOpen);
+                            }
                         }
                     } else {
                         if (element[1] === 'false') {
@@ -800,7 +816,8 @@
          * An empty query returns all documents. When the query contains keys
          * covered by an index, the first matching index is used for the initial
          * fetch and the remaining conditions are applied in memory, including
-         * range conditions produced by `$bound` (converted to `IDBKeyRange`).
+         * range conditions produced by `$bound`, `$gt`, `$gte`, `$lt` and `$lte`
+         * (converted to `IDBKeyRange` by {@link objectConverter}).
          * Results are sorted by `timestamp` descending and can be deduplicated
          * via the `unique` option.
          *
@@ -812,7 +829,7 @@
          *
          * @param {string} dbName - Database name.
          * @param {string} storeName - Store name.
-         * @param {object} object - Query object (`{ field: value }`, `{ field: { $bound: [min, max] } }`, or `{}` for all).
+         * @param {object} object - Query object (`{ field: value }`, `{ field: { $bound: [min, max] } }`, `{ field: { $gt: min } }`, or `{}` for all).
          * @param {Function} [callback] - Receives `(error, results)`; omit to get a Promise.
          * @param {object} [options={ unique: false }] - Options: `unique` — field name or list of field names to deduplicate results by.
          * @returns {Promise<{error: *, result: object[]}>|undefined}
@@ -887,11 +904,15 @@
                         if (value[item[0]] == item[1]) continue;
                         if (Array.isArray(value[item[0]]) && (value[item[0]].includes(item[1]))) continue;
                         if (typeof item[1] !== 'object') return false;
-                        if (!item[1].lower || !item[1].upper) return false;
-                        if (item[1].lowerOpen && value[item[0]] <= item[1].lower) return false;
-                        if (!item[1].lowerOpen && value[item[0]] < item[1].lower) return false;
-                        if (item[1].upperOpen && value[item[0]] >= item[1].upper) return false;
-                        if (!item[1].upperOpen && value[item[0]] > item[1].upper) return false;
+                        if (!('lower' in item[1]) || !('upper' in item[1])) return false;
+                        if (item[1].lower !== null) {
+                            if (item[1].lowerOpen && value[item[0]] <= item[1].lower) return false;
+                            if (!item[1].lowerOpen && value[item[0]] < item[1].lower) return false;
+                        }
+                        if (item[1].upper !== null) {
+                            if (item[1].upperOpen && value[item[0]] >= item[1].upper) return false;
+                            if (!item[1].upperOpen && value[item[0]] > item[1].upper) return false;
+                        }
                     }
                     return true;
                 };
@@ -1141,6 +1162,9 @@
                 /**
                  * Finds documents matching a query. Supports:
                  * - `{ field: value }` — plain match via {@link getItems};
+                 * - `{ field: { $bound: [min, max] } }`, `{ field: { $gt: min } }`,
+                 *   `{ field: { $gte: min } }`, `{ field: { $lt: max } }`,
+                 *   `{ field: { $lte: max } }` — range queries via {@link getItems};
                  * - `{ _id: '...' }` and `{ _id: { $in: [...] } }` — by primary key;
                  * - `{ field: { $in: [...] } }` — union of per-value matches;
                  * - `{ $or: [ {...}, ... ] }` — union of several queries

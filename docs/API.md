@@ -232,9 +232,13 @@ in chunks of 1000 items and reassembled on the main thread.</p>
 ### appdb.objectConverter([object], [result]) ⇒ <code>object</code>
 <p>Converts object values between the storage representation and the runtime representation.</p>
 <p>Before writing (<code>result = false</code>): booleans are stringified (IndexedDB
-indexes cannot contain booleans) and <code>$bound</code> ranges become
-<code>IDBKeyRange.bound(...)</code>. After reading (<code>result = true</code>): the strings
-<code>'true'</code>/<code>'false'</code> are converted back to booleans.</p>
+indexes cannot contain booleans) and range operators become
+<code>IDBKeyRange</code> instances: <code>$bound</code> ([min, max], inclusive) maps to
+<code>IDBKeyRange.bound(...)</code>, <code>$gt</code>/<code>$gte</code> to <code>IDBKeyRange.lowerBound(...)</code>,
+<code>$lt</code>/<code>$lte</code> to <code>IDBKeyRange.upperBound(...)</code>; a lower and an upper
+operator combined in one object produce a single <code>IDBKeyRange.bound(...)</code>.
+After reading (<code>result = true</code>): the strings <code>'true'</code>/<code>'false'</code> are
+converted back to booleans.</p>
 
 **Kind**: inner method of [<code>appdb</code>](#module_appdb)  
 **Returns**: <code>object</code> - <p>New object with converted values.</p>  
@@ -441,7 +445,8 @@ where <code>result</code> is the document (or <code>undefined</code> when not fo
 <p>An empty query returns all documents. When the query contains keys
 covered by an index, the first matching index is used for the initial
 fetch and the remaining conditions are applied in memory, including
-range conditions produced by <code>$bound</code> (converted to <code>IDBKeyRange</code>).
+range conditions produced by <code>$bound</code>, <code>$gt</code>, <code>$gte</code>, <code>$lt</code> and <code>$lte</code>
+(converted to <code>IDBKeyRange</code> by [objectConverter](objectConverter)).
 Results are sorted by <code>timestamp</code> descending and can be deduplicated
 via the <code>unique</code> option.</p>
 <p>Caching behaves like in [getItem](getItem): callbacks may be served from
@@ -455,7 +460,7 @@ where <code>result</code> is the array of matching documents.</p>
 | --- | --- | --- | --- |
 | dbName | <code>string</code> |  | <p>Database name.</p> |
 | storeName | <code>string</code> |  | <p>Store name.</p> |
-| object | <code>object</code> |  | <p>Query object (<code>{ field: value }</code>, <code>{ field: { $bound: [min, max] } }</code>, or <code>{}</code> for all).</p> |
+| object | <code>object</code> |  | <p>Query object (<code>{ field: value }</code>, <code>{ field: { $bound: [min, max] } }</code>, <code>{ field: { $gt: min } }</code>, or <code>{}</code> for all).</p> |
 | [callback] | <code>function</code> |  | <p>Receives <code>(error, results)</code>; omit to get a Promise.</p> |
 | [options] | <code>object</code> | <code>{ unique: false }</code> | <p>Options: <code>unique</code> — field name or list of field names to deduplicate results by.</p> |
 
