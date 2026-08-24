@@ -317,6 +317,13 @@
 
         const collector = getCollector();
 
+        // Promise mode locks the store cache while the request is running,
+        // so fresh data from IndexedDB is returned instead of cached results
+        function cacheunlock(storeName) {
+            const lockIndex = cachelock.lastIndexOf(storeName);
+            if (lockIndex > -1) cachelock.splice(lockIndex, 1);
+        }
+
         const cache = {
             data: {},
             hashes: {},
@@ -449,13 +456,19 @@
         }
 
         function getItem(dbName, storeName, id, callback) {
-            if (!callback) return new Promise((resolve) => getItem(dbName, storeName, id, (error, result) => resolve({ error, result })));
+            if (!callback) return new Promise((resolve) => {
+                cachelock.push(storeName);
+                getItem(dbName, storeName, id, (error, result) => {
+                    cacheunlock(storeName);
+                    resolve({ error, result });
+                });
+            });
 
             const cached = {};
             {
                 if (!cachelock.includes(storeName)) {
                     cached.hash = cache.hash([dbName, storeName, id]);
-                    cached.results = cache.get(cached.hash) || (typeof id === 'string') ? cache.getById(id) : null;
+                    cached.results = cache.get(cached.hash) || ((typeof id === 'string') ? cache.getById(id) : null);
                     if (cached.results && cached.results[0]) callback(null, cached.results[0]);
                 }
 
@@ -516,7 +529,13 @@
         }
 
         function getItems(dbName, storeName, object, callback, options = { unique: false }) {
-            if (!callback) return new Promise((resolve) => getItems(dbName, storeName, object, (error, result) => resolve({ error, result }), options));
+            if (!callback) return new Promise((resolve) => {
+                cachelock.push(storeName);
+                getItems(dbName, storeName, object, (error, result) => {
+                    cacheunlock(storeName);
+                    resolve({ error, result });
+                }, options);
+            });
 
             const cached = {};
             {
@@ -649,6 +668,8 @@
         }
 
         function clearStore(dbName, storeName, options, callback) {
+            if (!callback) return new Promise((resolve) => clearStore(dbName, storeName, options, (error, result) => resolve({ error, result })));
+
             if (worker) return workerBridge('clearStore', arguments, (error, result) => callback(error, result));
             openIndexedDB(dbName, storeName, null, (error, database) => {
                 if (error) return callback(error);
@@ -674,11 +695,19 @@
                     initCallback(error, database, upgrade, (worker ? true : false));
                 });
             } else {
-                return callback(Error('Set stores to init database'));
+                return initCallback(Error('Set stores to init database'));
             }
 
             const update = function (storeName) {
-                return function (object, update = { $set: {} }, options = { upsert: true }, callback) {
+                return function updateObject(object, update = { $set: {} }, options = { upsert: true }, callback) {
+                    if (!callback) return new Promise((resolve) => {
+                        cachelock.push(storeName);
+                        updateObject(object, update, options, (error, numReplaced) => {
+                            cacheunlock(storeName);
+                            resolve({ error, result: numReplaced });
+                        });
+                    });
+
                     object = Object.assign({}, object);
                     if (object._id) {
                         getItem(dbName, storeName, object._id, function (error, document) {
@@ -762,7 +791,15 @@
             };
 
             const find = function (storeName) {
-                return function (object, callback, options) {
+                return function findObjects(object, callback, options) {
+                    if (!callback) return new Promise((resolve) => {
+                        cachelock.push(storeName);
+                        findObjects(object, (error, result) => {
+                            cacheunlock(storeName);
+                            resolve({ error, result });
+                        }, options);
+                    });
+
                     object = Object.assign({}, object);
                     if (hasOperators(object)) {
                         if (object.$or) {
@@ -863,7 +900,9 @@
             };
 
             const insert = function (storeName) {
-                return function (object, callback, options) {
+                return function insertObject(object, callback, options) {
+                    if (!callback) return new Promise((resolve) => insertObject(object, (error, result) => resolve({ error, result }), options));
+
                     object = Object.assign({}, object);
                     setItem(dbName, storeName, object, function (error, result) {
                         if (callback) callback(error, result);
@@ -872,8 +911,17 @@
             };
 
             const remove = function (storeName) {
-                return function (object, options, callback) {
+                return function removeObjects(object, options, callback) {
+                    if (!callback) return new Promise((resolve) => {
+                        cachelock.push(storeName);
+                        removeObjects(object, options, (error, numRemoved) => {
+                            cacheunlock(storeName);
+                            resolve({ error, result: numRemoved });
+                        });
+                    });
+
                     object = Object.assign({}, object);
+                    options = options || {};
                     if (Object.keys(object).length === 0 && options.multi === true) {
                         clearStore(dbName, storeName, {}, function (error, result) {
                             if (callback) callback(error, (result ? 1 : 0), result);

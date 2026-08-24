@@ -197,7 +197,7 @@ const AppDB = new AppDBClient(false, ['events'], []);
 
 ## Promises Support
 
-All methods support Promises if a callback is not provided.
+All methods support Promises if a callback is not provided. Promise-based calls always bypass the cache and return fresh data directly from IndexedDB (callback-based calls may serve cached results first).
 
 ```javascript
 db.projects.insert({ name: 'Promise Project' })
@@ -206,6 +206,17 @@ db.projects.insert({ name: 'Promise Project' })
         console.log('Inserted:', result);
     })
     .catch(console.error);
+
+// With async/await
+const { error, result: docs } = await db.projects.find({ mission: 'bla1' });
+
+// update and remove resolve with the number of affected documents
+const { result: numReplaced } = await db.projects.update(
+    { _id: 'ac0e7ogbcp8o1ksi7jwv0x1' },
+    { $set: { status: 'completed' } }
+);
+
+const { result: numRemoved } = await db.projects.remove({ status: 'deleted' }, { multi: true });
 ```
 
 ## License
