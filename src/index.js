@@ -312,11 +312,22 @@ export default function (inWorker = false, buffer = [], cachelock = []) {
 
     const collector = getCollector();
 
-    // Promise mode locks the store cache while the request is running,
-    // so fresh data from IndexedDB is returned instead of cached results
+    const promiselock = {};
+
+    function cachelocked(storeName) {
+        return cachelock.includes(storeName) || promiselock[storeName] > 0;
+    }
+
+    function cachefresh(storeName) {
+        promiselock[storeName] = (promiselock[storeName] || 0) + 1;
+    }
+
     function cacheunlock(storeName) {
-        const lockIndex = cachelock.lastIndexOf(storeName);
-        if (lockIndex > -1) cachelock.splice(lockIndex, 1);
+        if (promiselock[storeName] > 1) {
+            promiselock[storeName]--;
+        } else {
+            delete promiselock[storeName];
+        }
     }
 
     const cache = {
@@ -353,7 +364,7 @@ export default function (inWorker = false, buffer = [], cachelock = []) {
         if (!callback) return new Promise((resolve) => setItem(dbName, storeName, object, (error, result) => resolve({ error, result }), options));
 
         if (thread === 'main' && worker) return workerBridge('setItem', arguments, (error, result) => {
-            if (result && result._id && !cachelock.includes(storeName)) cache.setById([result]);
+            if (result && result._id && !cachelocked(storeName)) cache.setById([result]);
             callback(error, result);
         });
 
@@ -383,7 +394,7 @@ export default function (inWorker = false, buffer = [], cachelock = []) {
             objectRequest.onsuccess = function (event) {
                 if (objectRequest.result === object._id) {
                     let result = objectConverter(object, true);
-                    if (thread === 'main' && !cachelock.includes(storeName)) cache.setById([result]);
+                    if (thread === 'main' && !cachelocked(storeName)) cache.setById([result]);
                     callback(null, result);
                 } else {
                     callback(Error('Data saved without result'));
@@ -403,7 +414,7 @@ export default function (inWorker = false, buffer = [], cachelock = []) {
         if (!callback) return new Promise((resolve) => setItems(dbName, storeName, objects, (error, result) => resolve({ error, result }), options));
 
         if (thread === 'main' && worker) return workerBridge('setItems', arguments, (error, results) => {
-            if (results && results.length && !cachelock.includes(storeName)) cache.setById(results);
+            if (results && results.length && !cachelocked(storeName)) cache.setById(results);
             callback(error, results);
         });
 
@@ -438,7 +449,7 @@ export default function (inWorker = false, buffer = [], cachelock = []) {
 
             transaction.oncomplete = function (event) {
                 let results = objects.map((object) => objectConverter(object, true));
-                if (thread === 'main' && !cachelock.includes(storeName)) cache.setById(results);
+                if (thread === 'main' && !cachelocked(storeName)) cache.setById(results);
                 callback(null, results);
                 database.close();
                 collector.setItems.next();
@@ -452,7 +463,7 @@ export default function (inWorker = false, buffer = [], cachelock = []) {
 
     function getItem(dbName, storeName, id, callback) {
         if (!callback) return new Promise((resolve) => {
-            cachelock.push(storeName);
+            cachefresh(storeName);
             getItem(dbName, storeName, id, (error, result) => {
                 cacheunlock(storeName);
                 resolve({ error, result });
@@ -461,7 +472,7 @@ export default function (inWorker = false, buffer = [], cachelock = []) {
 
         const cached = {};
         if (thread === 'main') {
-            if (!cachelock.includes(storeName)) {
+            if (!cachelocked(storeName)) {
                 cached.hash = cache.hash([dbName, storeName, id]);
                 cached.results = cache.get(cached.hash) || ((typeof id === 'string') ? cache.getById(id) : null);
                 if (cached.results && cached.results[0]) callback(null, cached.results[0]);
@@ -470,7 +481,7 @@ export default function (inWorker = false, buffer = [], cachelock = []) {
             if (worker) {
                 return workerBridge('getItem', arguments, (error, result) => {
                     if (!cached.results || !cached.results[0]) callback(error, result);
-                    if (!cachelock.includes(storeName)) cache.set(cached.hash, [result]);
+                    if (!cachelocked(storeName)) cache.set(cached.hash, [result]);
                 });
             }
         }
@@ -491,7 +502,7 @@ export default function (inWorker = false, buffer = [], cachelock = []) {
                 objectRequest.onsuccess = function (event) {
                     let result = objectConverter(objectRequest.result, true);
                     if (!cached.results || !cached.results[0]) callback(null, result);
-                    if (thread === 'main' && !cachelock.includes(storeName)) cache.set(cached.hash, [result]);
+                    if (thread === 'main' && !cachelocked(storeName)) cache.set(cached.hash, [result]);
                     database.close();
                 }
             } else {
@@ -515,7 +526,7 @@ export default function (inWorker = false, buffer = [], cachelock = []) {
                     objectRequest.onsuccess = function (event) {
                         let result = objectConverter(objectRequest.result, true);
                         if (!cached.results || !cached.results[0]) callback(null, result);
-                        if (thread === 'main' && !cachelock.includes(storeName)) cache.set(cached.hash, [result]);
+                        if (thread === 'main' && !cachelocked(storeName)) cache.set(cached.hash, [result]);
                         database.close();
                     }
                 }
@@ -525,7 +536,7 @@ export default function (inWorker = false, buffer = [], cachelock = []) {
 
     function getItems(dbName, storeName, object, callback, options = { unique: false }) {
         if (!callback) return new Promise((resolve) => {
-            cachelock.push(storeName);
+            cachefresh(storeName);
             getItems(dbName, storeName, object, (error, result) => {
                 cacheunlock(storeName);
                 resolve({ error, result });
@@ -534,7 +545,7 @@ export default function (inWorker = false, buffer = [], cachelock = []) {
 
         const cached = {};
         if (thread === 'main') {
-            if (!cachelock.includes(storeName)) {
+            if (!cachelocked(storeName)) {
                 cached.hash = cache.hash([dbName, storeName, object, options]);
                 cached.results = cache.get(cached.hash);
                 if (cached.results) callback(null, cached.results);
@@ -543,7 +554,7 @@ export default function (inWorker = false, buffer = [], cachelock = []) {
             if (worker) {
                 return workerBridge('getItems', arguments, (error, results) => {
                     if (!cached.results) callback(error, results);
-                    if (!cachelock.includes(storeName)) cache.set(cached.hash, results);
+                    if (!cachelocked(storeName)) cache.set(cached.hash, results);
                 });
             }
         }
@@ -577,7 +588,7 @@ export default function (inWorker = false, buffer = [], cachelock = []) {
                 results.sort((a, b) => b.timestamp - a.timestamp);
                 results = results.map((element) => objectConverter(element, true));
                 if (!cached.results) callback(null, results);
-                if (thread === 'main' && !cachelock.includes(storeName)) cache.set(cached.hash, results);
+                if (thread === 'main' && !cachelocked(storeName)) cache.set(cached.hash, results);
                 database.close();
                 // collector.getItems.next();
             }
@@ -639,7 +650,7 @@ export default function (inWorker = false, buffer = [], cachelock = []) {
         if (!callback) return new Promise((resolve) => deleteItem(dbName, storeName, id, (error, result) => resolve({ error, result })));
 
         if (thread === 'main' && worker) return workerBridge('deleteItem', arguments, (error, result) => {
-            if (result && !cachelock.includes(storeName)) cache.delete(result);
+            if (result && !cachelocked(storeName)) cache.delete(result);
             callback(error, result);
         });
 
@@ -655,7 +666,7 @@ export default function (inWorker = false, buffer = [], cachelock = []) {
             }
 
             objectRequest.onsuccess = function (event) {
-                if (thread === 'main' && !cachelock.includes(storeName)) cache.delete(id);
+                if (thread === 'main' && !cachelocked(storeName)) cache.delete(id);
                 callback(null, id);
                 database.close();
             }
@@ -696,7 +707,7 @@ export default function (inWorker = false, buffer = [], cachelock = []) {
         const update = function (storeName) {
             return function updateObject(object, update = { $set: {} }, options = { upsert: true }, callback) {
                 if (!callback) return new Promise((resolve) => {
-                    cachelock.push(storeName);
+                    cachefresh(storeName);
                     updateObject(object, update, options, (error, numReplaced) => {
                         cacheunlock(storeName);
                         resolve({ error, result: numReplaced });
@@ -788,7 +799,7 @@ export default function (inWorker = false, buffer = [], cachelock = []) {
         const find = function (storeName) {
             return function findObjects(object, callback, options) {
                 if (!callback) return new Promise((resolve) => {
-                    cachelock.push(storeName);
+                    cachefresh(storeName);
                     findObjects(object, (error, result) => {
                         cacheunlock(storeName);
                         resolve({ error, result });
@@ -908,7 +919,7 @@ export default function (inWorker = false, buffer = [], cachelock = []) {
         const remove = function (storeName) {
             return function removeObjects(object, options, callback) {
                 if (!callback) return new Promise((resolve) => {
-                    cachelock.push(storeName);
+                    cachefresh(storeName);
                     removeObjects(object, options, (error, numRemoved) => {
                         cacheunlock(storeName);
                         resolve({ error, result: numRemoved });
