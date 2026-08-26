@@ -191,9 +191,13 @@ export default function (inWorker = false, buffer = [], cachelock = []) {
      * Converts object values between the storage representation and the runtime representation.
      *
      * Before writing (`result = false`): booleans are stringified (IndexedDB
-     * indexes cannot contain booleans) and `$bound` ranges become
-     * `IDBKeyRange.bound(...)`. After reading (`result = true`): the strings
-     * `'true'`/`'false'` are converted back to booleans.
+     * indexes cannot contain booleans) and range operators become
+     * `IDBKeyRange` instances: `$bound` ([min, max], inclusive) maps to
+     * `IDBKeyRange.bound(...)`, `$gt`/`$gte` to `IDBKeyRange.lowerBound(...)`,
+     * `$lt`/`$lte` to `IDBKeyRange.upperBound(...)`; a lower and an upper
+     * operator combined in one object produce a single `IDBKeyRange.bound(...)`.
+     * After reading (`result = true`): the strings `'true'`/`'false'` are
+     * converted back to booleans.
      *
      * @param {object} [object={}] - Object to convert.
      * @param {boolean} [result=false] - `false` for the write direction, `true` for the read direction.
@@ -207,6 +211,18 @@ export default function (inWorker = false, buffer = [], cachelock = []) {
                         element[1] = String(element[1]);
                     } else if (element[1].$bound) {
                         element[1] = IDBKeyRange.bound(...element[1].$bound);
+                    } else if (element[1].$gt !== undefined || element[1].$gte !== undefined || element[1].$lt !== undefined || element[1].$lte !== undefined) {
+                        const lower = element[1].$gt !== undefined ? element[1].$gt : element[1].$gte;
+                        const upper = element[1].$lt !== undefined ? element[1].$lt : element[1].$lte;
+                        const lowerOpen = element[1].$gt !== undefined;
+                        const upperOpen = element[1].$lt !== undefined;
+                        if (lower !== undefined &amp;&amp; upper !== undefined) {
+                            element[1] = IDBKeyRange.bound(lower, upper, lowerOpen, upperOpen);
+                        } else if (lower !== undefined) {
+                            element[1] = IDBKeyRange.lowerBound(lower, lowerOpen);
+                        } else {
+                            element[1] = IDBKeyRange.upperBound(upper, upperOpen);
+                        }
                     }
                 } else {
                     if (element[1] === 'false') {
@@ -823,7 +839,8 @@ export default function (inWorker = false, buffer = [], cachelock = []) {
      * An empty query returns all documents. When the query contains keys
      * covered by an index, the first matching index is used for the initial
      * fetch and the remaining conditions are applied in memory, including
-     * range conditions produced by `$bound` (converted to `IDBKeyRange`).
+     * range conditions produced by `$bound`, `$gt`, `$gte`, `$lt` and `$lte`
+     * (converted to `IDBKeyRange` by {@link objectConverter}).
      * Results are sorted by `timestamp` descending and can be deduplicated
      * via the `unique` option.
      *
@@ -835,7 +852,7 @@ export default function (inWorker = false, buffer = [], cachelock = []) {
      *
      * @param {string} dbName - Database name.
      * @param {string} storeName - Store name.
-     * @param {object} object - Query object (`{ field: value }`, `{ field: { $bound: [min, max] } }`, or `{}` for all).
+     * @param {object} object - Query object (`{ field: value }`, `{ field: { $bound: [min, max] } }`, `{ field: { $gt: min } }`, or `{}` for all).
      * @param {Function} [callback] - Receives `(error, results)`; omit to get a Promise.
      * @param {object} [options={ unique: false }] - Options: `unique` — field name or list of field names to deduplicate results by.
      * @returns {Promise&lt;{error: *, result: object[]}>|undefined}
@@ -910,11 +927,15 @@ export default function (inWorker = false, buffer = [], cachelock = []) {
                     if (value[item[0]] == item[1]) continue;
                     if (Array.isArray(value[item[0]]) &amp;&amp; (value[item[0]].includes(item[1]))) continue;
                     if (typeof item[1] !== 'object') return false;
-                    if (!item[1].lower || !item[1].upper) return false;
-                    if (item[1].lowerOpen &amp;&amp; value[item[0]] &lt;= item[1].lower) return false;
-                    if (!item[1].lowerOpen &amp;&amp; value[item[0]] &lt; item[1].lower) return false;
-                    if (item[1].upperOpen &amp;&amp; value[item[0]] >= item[1].upper) return false;
-                    if (!item[1].upperOpen &amp;&amp; value[item[0]] > item[1].upper) return false;
+                    if (!('lower' in item[1]) || !('upper' in item[1])) return false;
+                    if (item[1].lower !== null) {
+                        if (item[1].lowerOpen &amp;&amp; value[item[0]] &lt;= item[1].lower) return false;
+                        if (!item[1].lowerOpen &amp;&amp; value[item[0]] &lt; item[1].lower) return false;
+                    }
+                    if (item[1].upper !== null) {
+                        if (item[1].upperOpen &amp;&amp; value[item[0]] >= item[1].upper) return false;
+                        if (!item[1].upperOpen &amp;&amp; value[item[0]] > item[1].upper) return false;
+                    }
                 }
                 return true;
             }
@@ -1164,6 +1185,9 @@ export default function (inWorker = false, buffer = [], cachelock = []) {
             /**
              * Finds documents matching a query. Supports:
              * - `{ field: value }` — plain match via {@link getItems};
+             * - `{ field: { $bound: [min, max] } }`, `{ field: { $gt: min } }`,
+             *   `{ field: { $gte: min } }`, `{ field: { $lt: max } }`,
+             *   `{ field: { $lte: max } }` — range queries via {@link getItems};
              * - `{ _id: '...' }` and `{ _id: { $in: [...] } }` — by primary key;
              * - `{ field: { $in: [...] } }` — union of per-value matches;
              * - `{ $or: [ {...}, ... ] }` — union of several queries
@@ -1403,6 +1427,13 @@ export default function (inWorker = false, buffer = [], cachelock = []) {
         deleteItem: deleteItem
     }
 };
+
+/**
+ * MongoDB-driver-compatible API (`AppDBClient`, `ObjectId` and friends),
+ * implemented in a separate module on top of this client. The classic
+ * factory above remains the default export and is fully backward compatible.
+ */
+export { AppDBClient, ObjectId, Db, Collection, FindCursor, AggregationCursor } from './mongo.js';
 </code></pre>
         </article>
     </section>
@@ -1413,13 +1444,13 @@ export default function (inWorker = false, buffer = [], cachelock = []) {
 </div>
 
 <nav>
-    <h2><a href="index.html">Home</a></h2><h3>Modules</h3><ul><li><a href="module-appdb.html">appdb</a></li></ul><h3>Classes</h3><ul><li><a href="module-appdb-appdb.html">appdb</a></li></ul>
+    <h2><a href="index.html">Home</a></h2><h3>Modules</h3><ul><li><a href="module-appdb.html">appdb</a></li><li><a href="module-appdb_mongo.html">appdb/mongo</a></li></ul><h3>Classes</h3><ul><li><a href="module-appdb_mongo.AggregationCursor.html">AggregationCursor</a></li><li><a href="module-appdb_mongo.AppDBClient.html">AppDBClient</a></li><li><a href="module-appdb_mongo.Collection.html">Collection</a></li><li><a href="module-appdb_mongo.Db.html">Db</a></li><li><a href="module-appdb_mongo.FindCursor.html">FindCursor</a></li><li><a href="module-appdb_mongo.ObjectId.html">ObjectId</a></li><li><a href="module-appdb-appdb.html">appdb</a></li></ul>
 </nav>
 
 <br class="clear">
 
 <footer>
-    Documentation generated by <a href="https://github.com/jsdoc/jsdoc">JSDoc 4.0.5</a> on Mon Aug 24 2026 13:33:52 GMT+0300 (Москва, стандартное время)
+    Documentation generated by <a href="https://github.com/jsdoc/jsdoc">JSDoc 4.0.5</a> on Wed Aug 26 2026 17:40:29 GMT+0300 (Москва, стандартное время)
 </footer>
 
 <script> prettyPrint(); </script>

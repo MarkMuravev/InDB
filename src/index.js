@@ -1399,3 +1399,10 @@ export default function (inWorker = false, buffer = [], cachelock = []) {
         deleteItem: deleteItem
     }
 };
+
+/**
+ * MongoDB-driver-compatible API (`AppDBClient`, `ObjectId` and friends),
+ * implemented in a separate module on top of this client. The classic
+ * factory above remains the default export and is fully backward compatible.
+ */
+export { AppDBClient, ObjectId, Db, Collection, FindCursor, AggregationCursor } from './mongo.js';

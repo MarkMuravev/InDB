@@ -8,6 +8,7 @@ AppDB supports execution in both the **main thread** and **Web Workers**, allowi
 
 * **IndexedDB Backend:** Reliable client-side storage supporting large volumes of data.
 * **NeDB/MongoDB-style API:** Methods include `insert`, `find`, `update`, `remove`.
+* **MongoDB driver-compatible API:** Optional `AppDBClient` interface (`connect()`, `db()`, `collection()`, `insertOne`, `find`, `aggregate`, ...) identical to the Node.js `mongodb` driver syntax.
 * **Web Worker Support:** Offload database operations to a separate thread for better performance.
 * **Automatic Indexing:** Indexes are created dynamically based on used keys.
 * **Caching:** Built-in caching layer to speed up frequent queries.
@@ -181,6 +182,69 @@ db.projects.insert({ name: 'With Origin' }, function (err, doc) {
 }, { origin: true });
 ```
 
+## MongoDB-compatible API
+
+In addition to the classic API above, AppDB ships a layer that mirrors the **Node.js `mongodb` driver** syntax (modern, Promise-based, v6 style) — including the `connect()` initialization flow:
+
+```javascript
+import { AppDBClient, ObjectId } from './dist/appdb.esm.js';
+
+const client = new AppDBClient('MyDatabase');
+await client.connect();
+
+const users = client.db().collection('users');
+
+await users.insertOne({ name: 'Ann', age: 30, tags: ['admin'] });
+await users.insertMany([{ name: 'Bob', age: 25 }, { name: 'Cid', age: 35 }]);
+
+const adults = await users
+    .find({ age: { $gte: 18 }, $or: [{ name: 'Ann' }, { name: /^B/ }] })
+    .sort({ age: -1 })
+    .skip(0)
+    .limit(10)
+    .project({ name: 1, age: 1 })
+    .toArray();
+
+const ann = await users.findOne({ name: 'Ann' });
+await users.updateOne({ name: 'Ann' }, { $inc: { age: 1 }, $push: { tags: 'owner' } });
+await users.updateMany({ age: { $lt: 18 } }, { $set: { minor: true } }, { upsert: false });
+await users.replaceOne({ name: 'Bob' }, { name: 'Bob', age: 26 });
+await users.deleteOne({ name: 'Cid' });
+await users.deleteMany({ minor: true });
+
+await users.countDocuments({ age: { $gte: 18 } });
+await users.distinct('name');
+await users.findOneAndUpdate({ name: 'Ann' }, { $set: { age: 31 } }, { returnDocument: 'after' });
+
+const report = await users.aggregate([
+    { $match: { age: { $gte: 18 } } },
+    { $group: { _id: '$name', total: { $sum: 1 } } },
+    { $sort: { total: -1 } }
+]).toArray();
+
+await client.close();
+```
+
+**Supported surface:**
+
+* **Client:** `new AppDBClient(dbName, options)`, `connect()`, `db(name?)`, `close()`. The first argument is the default database name (a legacy connection URL with the `appdb://` or `mongodb://` scheme is still accepted; its path is used as the database name). AppDB-specific options (`inWorker`, `buffer`, `cachelock`) are passed through to the underlying client.
+* **Db:** `collection()`, `createCollection()`, `listCollections()`, `collections()`, `dropCollection()`, `dropDatabase()`.
+* **Collection:** `insertOne`, `insertMany`, `find`, `findOne`, `updateOne`, `updateMany`, `replaceOne`, `deleteOne`, `deleteMany`, `findOneAndUpdate`, `findOneAndReplace`, `findOneAndDelete`, `countDocuments`, `estimatedDocumentCount`, `distinct`, `aggregate`, `drop` — with the same result shapes as the driver (`{ acknowledged, insertedId }`, `{ matchedCount, modifiedCount, upsertedId, ... }`, `{ deletedCount }`, ...).
+* **Cursor:** `toArray()`, `forEach()`, `next()`, `hasNext()`, `close()`, `sort()`, `limit()`, `skip()`, `project()`, `map()`, `count()` and `for await` iteration.
+* **Query operators:** `$eq $ne $gt $gte $lt $lte $in $nin $exists $regex $not $size`, top-level `$and $or $nor`, dot-notation, array containment.
+* **Update operators:** `$set $unset $inc $mul $min $max $rename $currentDate $push $addToSet $pull $pop`.
+* **Aggregation stages:** `$match $sort $limit $skip $project $count $unwind $addFields/$set $unset $group` (`$sum $avg $min $max $first $last $push`), `$lookup`.
+* **`ObjectId`:** `new ObjectId(id?)`, `toString()`, `toHexString()`, `equals()`, `getTimestamp()`, `ObjectId.isValid()`.
+
+Both APIs operate on the same IndexedDB databases and stores: data written via `AppDBClient` is readable via the classic API and vice versa.
+
+**Known differences from the real driver:**
+
+* `_id` values are stored as 24-char hex strings (the native AppDB format); `ObjectId` instances in queries and inserts are normalized to strings, and `insertedId` is returned as an `ObjectId` instance.
+* Collections are created lazily on the first write; querying a missing collection returns empty results instead of failing.
+* Transactions, sessions and change streams are not supported (not applicable to IndexedDB).
+* Methods are Promise-only, like the modern driver (no callback forms).
+
 ## Low-level API
 
 If you don't need the ORM-like interface, you can use direct IndexedDB methods:
@@ -236,7 +300,7 @@ AppDB has a built-in mechanism to cache query results in memory.
 
 ```javascript
 // Disable cache for 'logs' store
-const AppDB = new AppDBClient(false, [], ['logs']); 
+const AppDB = new AppDBClient(false, [], ['logs']);
 ```
 
 ### Buffering
@@ -250,7 +314,7 @@ useful as a write journal or change log for further processing/synchronization.
 
 ```javascript
 // Duplicate all writes to the 'events' store into the 'buffer' store
-const AppDB = new AppDBClient(false, ['events'], []); 
+const AppDB = new AppDBClient(false, ['events'], []);
 ```
 
 ## Promises Support

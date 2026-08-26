@@ -194,7 +194,7 @@ all query hashes because any query result may have changed.</p>
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="index.js.html">index.js</a>, <a href="index.js.html#line489">line 489</a>
+        <a href="index.js.html">index.js</a>, <a href="index.js.html#line505">line 505</a>
     </li></ul></dd>
     
 
@@ -270,7 +270,7 @@ parallel Promise requests.</p>
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="index.js.html">index.js</a>, <a href="index.js.html#line442">line 442</a>
+        <a href="index.js.html">index.js</a>, <a href="index.js.html#line458">line 458</a>
     </li></ul></dd>
     
 
@@ -400,7 +400,7 @@ parallel Promise requests.</p>
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="index.js.html">index.js</a>, <a href="index.js.html#line462">line 462</a>
+        <a href="index.js.html">index.js</a>, <a href="index.js.html#line478">line 478</a>
     </li></ul></dd>
     
 
@@ -539,7 +539,7 @@ because Promise-based calls are in flight (<code>promiselock</code>).</p>
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="index.js.html">index.js</a>, <a href="index.js.html#line452">line 452</a>
+        <a href="index.js.html">index.js</a>, <a href="index.js.html#line468">line 468</a>
     </li></ul></dd>
     
 
@@ -700,7 +700,7 @@ the cache if no other Promise calls are in flight.</p>
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="index.js.html">index.js</a>, <a href="index.js.html#line473">line 473</a>
+        <a href="index.js.html">index.js</a>, <a href="index.js.html#line489">line 489</a>
     </li></ul></dd>
     
 
@@ -945,7 +945,7 @@ where <code>result</code> is <code>true</code> on success.</p>
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="index.js.html">index.js</a>, <a href="index.js.html#line970">line 970</a>
+        <a href="index.js.html">index.js</a>, <a href="index.js.html#line991">line 991</a>
     </li></ul></dd>
     
 
@@ -1321,7 +1321,7 @@ where <code>result</code> is the deleted <code>_id</code>.</p>
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="index.js.html">index.js</a>, <a href="index.js.html#line929">line 929</a>
+        <a href="index.js.html">index.js</a>, <a href="index.js.html#line950">line 950</a>
     </li></ul></dd>
     
 
@@ -1661,7 +1661,7 @@ where <code>result</code> is the deleted <code>_id</code>.</p>
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="index.js.html">index.js</a>, <a href="index.js.html#line201">line 201</a>
+        <a href="index.js.html">index.js</a>, <a href="index.js.html#line217">line 217</a>
     </li></ul></dd>
     
 
@@ -1774,7 +1774,7 @@ calls are pushed into <code>buffer</code> and replayed by <code>next()</code>.</
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="index.js.html">index.js</a>, <a href="index.js.html#line402">line 402</a>
+        <a href="index.js.html">index.js</a>, <a href="index.js.html#line418">line 418</a>
     </li></ul></dd>
     
 
@@ -2050,7 +2050,7 @@ where <code>result</code> is the document (or <code>undefined</code> when not fo
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="index.js.html">index.js</a>, <a href="index.js.html#line719">line 719</a>
+        <a href="index.js.html">index.js</a>, <a href="index.js.html#line735">line 735</a>
     </li></ul></dd>
     
 
@@ -2119,7 +2119,8 @@ where <code>result</code> is the document (or <code>undefined</code> when not fo
 <p>An empty query returns all documents. When the query contains keys
 covered by an index, the first matching index is used for the initial
 fetch and the remaining conditions are applied in memory, including
-range conditions produced by <code>$bound</code> (converted to <code>IDBKeyRange</code>).
+range conditions produced by <code>$bound</code>, <code>$gt</code>, <code>$gte</code>, <code>$lt</code> and <code>$lte</code>
+(converted to <code>IDBKeyRange</code> by objectConverter).
 Results are sorted by <code>timestamp</code> descending and can be deduplicated
 via the <code>unique</code> option.</p>
 <p>Caching behaves like in getItem: callbacks may be served from
@@ -2263,7 +2264,7 @@ where <code>result</code> is the array of matching documents.</p>
                 </td>
             
 
-            <td class="description last"><p>Query object (<code>{ field: value }</code>, <code>{ field: { $bound: [min, max] } }</code>, or <code>{}</code> for all).</p></td>
+            <td class="description last"><p>Query object (<code>{ field: value }</code>, <code>{ field: { $bound: [min, max] } }</code>, <code>{ field: { $gt: min } }</code>, or <code>{}</code> for all).</p></td>
         </tr>
 
     
@@ -2380,7 +2381,7 @@ where <code>result</code> is the array of matching documents.</p>
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="index.js.html">index.js</a>, <a href="index.js.html#line815">line 815</a>
+        <a href="index.js.html">index.js</a>, <a href="index.js.html#line832">line 832</a>
     </li></ul></dd>
     
 
@@ -2540,7 +2541,7 @@ because they are handled by <code>getItems</code> directly through <code>IDBKeyR
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="index.js.html">index.js</a>, <a href="index.js.html#line228">line 228</a>
+        <a href="index.js.html">index.js</a>, <a href="index.js.html#line244">line 244</a>
     </li></ul></dd>
     
 
@@ -2699,7 +2700,7 @@ because they are handled by <code>getItems</code> directly through <code>IDBKeyR
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="index.js.html">index.js</a>, <a href="index.js.html#line212">line 212</a>
+        <a href="index.js.html">index.js</a>, <a href="index.js.html#line228">line 228</a>
     </li></ul></dd>
     
 
@@ -2909,7 +2910,7 @@ synchronously returns the store methods.</p>
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="index.js.html">index.js</a>, <a href="index.js.html#line1006">line 1006</a>
+        <a href="index.js.html">index.js</a>, <a href="index.js.html#line1027">line 1027</a>
     </li></ul></dd>
     
 
@@ -3118,7 +3119,7 @@ callback recreates stores and indexes via <code>onupgradeneeded</code>.</p>
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="index.js.html">index.js</a>, <a href="index.js.html#line250">line 250</a>
+        <a href="index.js.html">index.js</a>, <a href="index.js.html#line266">line 266</a>
     </li></ul></dd>
     
 
@@ -3164,9 +3165,13 @@ callback recreates stores and indexes via <code>onupgradeneeded</code>.</p>
 <div class="description">
     <p>Converts object values between the storage representation and the runtime representation.</p>
 <p>Before writing (<code>result = false</code>): booleans are stringified (IndexedDB
-indexes cannot contain booleans) and <code>$bound</code> ranges become
-<code>IDBKeyRange.bound(...)</code>. After reading (<code>result = true</code>): the strings
-<code>'true'</code>/<code>'false'</code> are converted back to booleans.</p>
+indexes cannot contain booleans) and range operators become
+<code>IDBKeyRange</code> instances: <code>$bound</code> ([min, max], inclusive) maps to
+<code>IDBKeyRange.bound(...)</code>, <code>$gt</code>/<code>$gte</code> to <code>IDBKeyRange.lowerBound(...)</code>,
+<code>$lt</code>/<code>$lte</code> to <code>IDBKeyRange.upperBound(...)</code>; a lower and an upper
+operator combined in one object produce a single <code>IDBKeyRange.bound(...)</code>.
+After reading (<code>result = true</code>): the strings <code>'true'</code>/<code>'false'</code> are
+converted back to booleans.</p>
 </div>
 
 
@@ -3318,7 +3323,7 @@ indexes cannot contain booleans) and <code>$bound</code> ranges become
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="index.js.html">index.js</a>, <a href="index.js.html#line174">line 174</a>
+        <a href="index.js.html">index.js</a>, <a href="index.js.html#line178">line 178</a>
     </li></ul></dd>
     
 
@@ -3663,7 +3668,7 @@ Without <code>keys</code>, a missing store is reported as an error.</p>
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="index.js.html">index.js</a>, <a href="index.js.html#line332">line 332</a>
+        <a href="index.js.html">index.js</a>, <a href="index.js.html#line348">line 348</a>
     </li></ul></dd>
     
 
@@ -3973,7 +3978,7 @@ where <code>result</code> is the saved document.</p>
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="index.js.html">index.js</a>, <a href="index.js.html#line580">line 580</a>
+        <a href="index.js.html">index.js</a>, <a href="index.js.html#line596">line 596</a>
     </li></ul></dd>
     
 
@@ -4300,7 +4305,7 @@ where <code>result</code> is the array of saved documents.</p>
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="index.js.html">index.js</a>, <a href="index.js.html#line648">line 648</a>
+        <a href="index.js.html">index.js</a>, <a href="index.js.html#line664">line 664</a>
     </li></ul></dd>
     
 
@@ -4578,13 +4583,13 @@ in chunks of 1000 items and reassembled on the main thread.</p>
 </div>
 
 <nav>
-    <h2><a href="index.html">Home</a></h2><h3>Modules</h3><ul><li><a href="module-appdb.html">appdb</a></li></ul><h3>Classes</h3><ul><li><a href="module-appdb-appdb.html">appdb</a></li></ul>
+    <h2><a href="index.html">Home</a></h2><h3>Modules</h3><ul><li><a href="module-appdb.html">appdb</a></li><li><a href="module-appdb_mongo.html">appdb/mongo</a></li></ul><h3>Classes</h3><ul><li><a href="module-appdb_mongo.AggregationCursor.html">AggregationCursor</a></li><li><a href="module-appdb_mongo.AppDBClient.html">AppDBClient</a></li><li><a href="module-appdb_mongo.Collection.html">Collection</a></li><li><a href="module-appdb_mongo.Db.html">Db</a></li><li><a href="module-appdb_mongo.FindCursor.html">FindCursor</a></li><li><a href="module-appdb_mongo.ObjectId.html">ObjectId</a></li><li><a href="module-appdb-appdb.html">appdb</a></li></ul>
 </nav>
 
 <br class="clear">
 
 <footer>
-    Documentation generated by <a href="https://github.com/jsdoc/jsdoc">JSDoc 4.0.5</a> on Mon Aug 24 2026 13:33:52 GMT+0300 (Москва, стандартное время)
+    Documentation generated by <a href="https://github.com/jsdoc/jsdoc">JSDoc 4.0.5</a> on Wed Aug 26 2026 17:40:29 GMT+0300 (Москва, стандартное время)
 </footer>
 
 <script> prettyPrint(); </script>

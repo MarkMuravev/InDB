@@ -1,6 +1,6 @@
 {
   "name": "appdb",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "AppDB",
   "type": "module",
   "main": "./dist/appdb.cjs",
@@ -19,6 +19,7 @@
   ],
   "scripts": {
     "build": "rollup -c",
+    "test": "node --test",
     "prepublishOnly": "npm run build",
     "docs": "jsdoc2md --configure jsdoc.json --files src/index.js --partial docs/partials/sig-name.hbs --partial docs/partials/sig-link.hbs --partial docs/partials/sig-link-parent.hbs > docs/API.md",
     "docs:html": "jsdoc src -r -d docs/html -c jsdoc.json"
@@ -26,6 +27,7 @@
   "devDependencies": {
     "@rollup/plugin-commonjs": "^29.0.0",
     "@rollup/plugin-node-resolve": "^16.0.3",
+    "fake-indexeddb": "^6.2.5",
     "jsdoc": "^4.0.5",
     "jsdoc-to-markdown": "^9.1.3",
     "rollup": "^4.58.0",
